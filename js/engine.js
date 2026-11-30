@@ -121,8 +121,10 @@ const GameEngine = (() => {
     if (raw === null || raw === undefined || String(raw).trim() === '') {
       return { valid: false, error: 'Masukkan angka dulu!' };
     }
-    let str = String(raw).trim().replace(',', '.');
-    const num = parseFloat(str);
+    // Terima koma desimal (format Indonesia) & buang spasi/satuan yang tidak sengaja diketik
+    let str = String(raw).trim().replace(/\s+/g, '').replace(',', '.')
+      .replace(/(cm|dm|m|km|ubin)?[²³23]?$/i, (m) => (/^[23]$/.test(m) ? m : ''));
+    const num = /^-?\d*\.?\d+$/.test(str) ? Number(str) : NaN;
     if (isNaN(num)) {
       return { valid: false, error: 'Masukkan angka yang valid!' };
     }
@@ -203,14 +205,18 @@ const GameEngine = (() => {
   }
 
   // --- Persegi ---
-  function renderSquare(side, cx = 200, cy = 150, maxSize = 200) {
+  function renderSquare(side, labels = {}, cx = 200, cy = 150, maxSize = 200) {
     const scale = Math.min(maxSize / 12, maxSize / side);
     const s = side * scale;
     const x = cx - s / 2, y = cy - s / 2;
     let svg = '';
     svg += `<rect x="${x}" y="${y}" width="${s}" height="${s}" fill="${COLORS.fill}" stroke="${COLORS.stroke}" stroke-width="2.5" rx="2"/>`;
     // Label sisi bawah
-    svg += svgText(cx, y + s + 20, `s = ${side}`, 14, COLORS.stroke, 'middle', true);
+    svg += svgText(cx, y + s + 20, labels.s || `s = ${side}`, 14, COLORS.stroke, 'middle', true);
+    if (labels.k) {
+      svg += `<rect x="${x}" y="${y}" width="${s}" height="${s}" fill="none" stroke="${COLORS.accent}" stroke-width="4" rx="2" stroke-dasharray="8,4"/>`;
+      svg += svgText(cx, cy + 5, labels.k, 15, '#B87700', 'middle', true);
+    }
     // Tanda siku
     const sq = 12;
     svg += `<polyline points="${x + sq},${y} ${x + sq},${y + sq} ${x},${y + sq}" fill="none" stroke="${COLORS.stroke}" stroke-width="1.5"/>`;
@@ -426,11 +432,27 @@ const GameEngine = (() => {
     return trap + sq + label;
   }
 
+  // --- Bangun Gabungan: Persegi dengan kolam lingkaran di tengah ---
+  function renderCompositeSquareCircle(side, r) {
+    const size = 200;
+    const x = 200 - size / 2, y = 150 - size / 2;
+    const cr = (r / side) * size;
+    let svg = '';
+    svg += `<rect x="${x}" y="${y}" width="${size}" height="${size}" fill="${COLORS.fill}" stroke="${COLORS.stroke}" stroke-width="2.5" rx="2"/>`;
+    svg += `<circle cx="200" cy="150" r="${cr}" fill="rgba(52,152,219,0.25)" stroke="${COLORS.blue}" stroke-width="2.5"/>`;
+    svg += `<line x1="200" y1="150" x2="${200 + cr}" y2="150" stroke="${COLORS.blue}" stroke-width="2"/>`;
+    svg += `<circle cx="200" cy="150" r="3" fill="${COLORS.blue}"/>`;
+    svg += svgText(200 + cr / 2, 143, `r = ${r}`, 13, COLORS.blue, 'middle', true);
+    svg += svgText(200, y + size + 20, `s = ${side} m`, 13, COLORS.stroke, 'middle', true);
+    svg += svgText(200, 188, 'kolam', 12, COLORS.blue, 'middle', false);
+    return svg;
+  }
+
   // --- Lingkaran ---
   function renderCircle(r, labels = {}) {
-    const maxR = 100;
-    const scale = maxR / Math.max(r, 7);
-    const cr = r * scale;
+    const maxR = 105;
+    const scale = maxR / Math.max(r, 14);
+    const cr = Math.max(6, r * scale);
     const cx = 200, cy = 150;
     let svg = '';
     svg += `<circle cx="${cx}" cy="${cy}" r="${cr}" fill="rgba(155,89,182,0.1)" stroke="${COLORS.purple}" stroke-width="2.5"/>`;
@@ -438,12 +460,12 @@ const GameEngine = (() => {
     svg += `<line x1="${cx}" y1="${cy}" x2="${cx + cr}" y2="${cy}" stroke="${COLORS.purple}" stroke-width="2"/>`;
     // Center dot
     svg += `<circle cx="${cx}" cy="${cy}" r="3" fill="${COLORS.purple}"/>`;
-    // Label r
-    svg += svgText(cx + cr / 2, cy - 10, labels.r || `r = ${r}`, 13, COLORS.purple, 'middle', true);
-    // Label d (if present)
+    // Label d (jika ada) — jari-jari tidak ditampilkan agar tidak membocorkan jawaban
     if (labels.d) {
       svg += svgDashedLine(cx - cr, cy, cx + cr, cy, COLORS.dim);
-      svg += svgText(cx, cy + cr + 20, labels.d || '', 13, COLORS.dim, 'middle', true);
+      svg += svgText(cx, cy + cr + 20, `d = ${labels.d}`, 13, COLORS.dim, 'middle', true);
+    } else {
+      svg += svgText(cx + cr / 2, cy - 10, labels.r || `r = ${r}`, 13, COLORS.purple, 'middle', true);
     }
     return svg;
   }
@@ -489,13 +511,14 @@ const GameEngine = (() => {
 
   // --- Kubus (3D isometric) ---
   function renderCube(s, labels = {}) {
-    return renderCuboid(s, s, s, { p: labels.s || `s = ${s}`, l: '', t: '', ...labels });
+    return renderCuboid(s, s, s, { p: labels.s || `s = ${s}`, l: labels.s ? labels.s : `s = ${s}`, t: labels.v || labels.s || `s = ${s}` });
   }
 
   // --- Prisma Segitiga (3D) ---
-  function renderTriangularPrism(base, height, cx = 200, cy = 150) {
-    const scale = 10;
-    const bw = base * scale, th = height * scale, depth = 40;
+  function renderTriangularPrism(base, height, length, cx = 150, cy = 175) {
+    const scale = 20;
+    const bw = base * scale, th = height * scale;
+    const depth = length ? Math.min(20 + length * 10, 170) : 60;
     const ox = depth * 0.7, oy = depth * 0.4;
     const fx = cx - bw / 2, fy = cy + th / 3;
     let svg = '';
@@ -510,6 +533,7 @@ const GameEngine = (() => {
     // Labels
     svg += svgText(cx, fy + 22, `a = ${base}`, 12, COLORS.blue, 'middle', true);
     svg += svgText(fx + bw / 2 + 14, fy - th / 2 - 4, `t = ${height}`, 12, COLORS.dim, 'start', true);
+    if (length) svg += svgText(fx + bw + ox / 2 + 8, fy - oy / 2 + 16, `panjang = ${length}`, 12, COLORS.accent, 'start', true);
     // Height line
     svg += svgDashedLine(fx + bw / 2, fy - th, fx + bw / 2, fy, COLORS.dim);
     return svg;
@@ -545,7 +569,7 @@ const GameEngine = (() => {
 
     switch (shape) {
       case 'square':
-        inner = renderSquare(dynamicValue || p.side || 6);
+        inner = renderSquare(dynamicValue || p.side || 6, p.labels || {});
         break;
       case 'rectangle':
         inner = renderRectangle(p.width || 12, p.height || 8, p.labels || {}, p.showPerimeter, p.showGrid);
@@ -577,6 +601,9 @@ const GameEngine = (() => {
       case 'composite_trap_sq':
         inner = renderCompositeTrapSq(p.topSide, p.bottomSide, p.height, p.holeSide);
         break;
+      case 'composite_sq_circle':
+        inner = renderCompositeSquareCircle(p.side || 14, p.r || 7);
+        break;
       case 'circle':
         inner = renderCircle(dynamicValue || p.r || 7, p.labels || {});
         break;
@@ -590,7 +617,7 @@ const GameEngine = (() => {
         inner = renderCube(p.s || 4, p.labels || {});
         break;
       case 'triangularPrism':
-        inner = renderTriangularPrism(p.base || 6, p.height || 4);
+        inner = renderTriangularPrism(p.base || 6, p.height || 4, dynamicValue);
         break;
       case 'pyramid':
         inner = renderPyramid(p.base, p.height);
@@ -747,9 +774,11 @@ const GameEngine = (() => {
     }
   }
 
-  /* --- Mascot SVG (Arsitek Adi) --- */
+  /* --- Mascot SVG (Arsitek Acil) --- */
+  let mascotUid = 0;
   function getMascotSVG(expression = 'normal', size = 100) {
     const h = Math.round(size * 1.15);
+    const uid = `${expression}-${++mascotUid}`;
     let eyesSvg = '';
     let mouthSvg = '';
 
@@ -799,19 +828,19 @@ const GameEngine = (() => {
 
     const svg = `<svg viewBox="0 0 120 132" width="${size}" height="${h}" style="width:100%;height:100%;display:block;" xmlns="${SVG_NS}" class="mascot-character-svg">
       <defs>
-        <linearGradient id="m-helm-${expression}" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="m-helm-${uid}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#FFDD44"/>
           <stop offset="100%" stop-color="#F39C12"/>
         </linearGradient>
-        <linearGradient id="m-vest-${expression}" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="m-vest-${uid}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#1B6B4A"/>
           <stop offset="100%" stop-color="#0E4A31"/>
         </linearGradient>
-        <linearGradient id="m-ruler-${expression}" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id="m-ruler-${uid}" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stop-color="#F5D061"/>
           <stop offset="100%" stop-color="#D49A24"/>
         </linearGradient>
-        <linearGradient id="m-bp-${expression}" x1="0" y1="0" x2="1" y2="0">
+        <linearGradient id="m-bp-${uid}" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0%" stop-color="#3498DB"/>
           <stop offset="100%" stop-color="#1B4F72"/>
         </linearGradient>
@@ -828,7 +857,7 @@ const GameEngine = (() => {
       <ellipse cx="70" cy="122" rx="9" ry="4.5" fill="#D35400"/>
 
       <!-- Body / Torso (Rompi Arsitek) -->
-      <rect x="40" y="68" width="40" height="34" rx="8" fill="url(#m-vest-${expression})"/>
+      <rect x="40" y="68" width="40" height="34" rx="8" fill="url(#m-vest-${uid})"/>
       <!-- Safety reflective stripes -->
       <rect x="40" y="78" width="40" height="5" fill="#F1C40F" opacity="0.95"/>
       <rect x="40" y="90" width="40" height="5" fill="#F1C40F" opacity="0.95"/>
@@ -838,20 +867,20 @@ const GameEngine = (() => {
 
       <!-- Props: Ruler Pythagoras (Right hand side of viewer) -->
       <g class="mascot-prop-ruler">
-        <polygon points="12,104 32,104 32,64" fill="url(#m-ruler-${expression})" stroke="#A06914" stroke-width="1.5"/>
+        <polygon points="12,104 32,104 32,64" fill="url(#m-ruler-${uid})" stroke="#A06914" stroke-width="1.5"/>
         <polygon points="18,100 28,100 28,80" fill="#FFFFFF" opacity="0.6"/>
         <polyline points="28,94 24,94 24,100" fill="none" stroke="#A06914" stroke-width="1.2"/>
         <!-- Arm & Hand -->
-        <rect x="25" y="72" width="16" height="10" rx="5" fill="url(#m-vest-${expression})" transform="rotate(20 25 72)"/>
+        <rect x="25" y="72" width="16" height="10" rx="5" fill="url(#m-vest-${uid})" transform="rotate(20 25 72)"/>
         <circle cx="31" cy="86" r="6" fill="#FFE0BD"/>
       </g>
 
       <!-- Props: Rolled Blueprint (Left hand side of viewer) -->
       <g class="mascot-prop-blueprint">
-        <rect x="88" y="70" width="13" height="36" rx="4" fill="url(#m-bp-${expression})" stroke="#1A5276" stroke-width="1.2" transform="rotate(-18 94 88)"/>
+        <rect x="88" y="70" width="13" height="36" rx="4" fill="url(#m-bp-${uid})" stroke="#1A5276" stroke-width="1.2" transform="rotate(-18 94 88)"/>
         <rect x="86" y="86" width="17" height="5" fill="#F1C40F" transform="rotate(-18 94 88)"/>
         <!-- Arm & Hand -->
-        <rect x="79" y="72" width="16" height="10" rx="5" fill="url(#m-vest-${expression})" transform="rotate(-20 79 72)"/>
+        <rect x="79" y="72" width="16" height="10" rx="5" fill="url(#m-vest-${uid})" transform="rotate(-20 79 72)"/>
         <circle cx="89" cy="86" r="6" fill="#FFE0BD"/>
       </g>
 
@@ -879,9 +908,9 @@ const GameEngine = (() => {
       <ellipse cx="43" cy="56" rx="5.5" ry="3.5" fill="#FF8EA3" opacity="0.6"/>
       <ellipse cx="77" cy="56" rx="5.5" ry="3.5" fill="#FF8EA3" opacity="0.6"/>
 
-      <!-- Helmet (Arsitek Adi) -->
+      <!-- Helmet (Arsitek Acil) -->
       <!-- Dome -->
-      <path d="M30,34 C30,13 90,13 90,34 Z" fill="url(#m-helm-${expression})"/>
+      <path d="M30,34 C30,13 90,13 90,34 Z" fill="url(#m-helm-${uid})"/>
       <!-- Helmet rim -->
       <ellipse cx="60" cy="34" rx="35" ry="6.5" fill="#E67E22"/>
       <!-- Helmet top rib -->

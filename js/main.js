@@ -20,7 +20,8 @@
     formula: $('screen-formula'),
     about: $('screen-about'),
     lab: $('screen-lab'),
-    speed: $('screen-speed')
+    speed: $('screen-speed'),
+    badges: $('screen-badges')
   };
 
   // Header
@@ -44,6 +45,180 @@
   let bossCorrect = 0;
   let formulaSlots = [];
   let formulaPieces = [];
+  let mcqOrder = [];          // urutan acak opsi MCQ level biasa (indeks asli)
+  let bossMcqOrder = [];      // urutan acak opsi MCQ boss untuk soal aktif
+  let reasoningOrder = [];    // urutan acak opsi penalaran
+  let livesLostInBoss = 0;
+  let bossHintsTotal = 0;
+
+  /* --- Utilitas Umum --- */
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function shuffledIndices(n) {
+    return shuffle([...Array(n).keys()]);
+  }
+  function vibrate(pattern) {
+    try { if (navigator.vibrate && GameAudio.isOn()) navigator.vibrate(pattern); } catch (e) { /* abaikan */ }
+  }
+  function overlayOpen() {
+    return !!document.querySelector('.feedback-overlay, .reflection-overlay, .confirm-overlay');
+  }
+  function closeAllOverlays() {
+    document.querySelectorAll('.feedback-overlay, .reflection-overlay, .confirm-overlay').forEach(o => o.remove());
+  }
+
+  /* --- Toast Notifikasi --- */
+  function showToast(html, variant = 'info', duration = 2800) {
+    let wrap = $('toast-wrap');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'toast-wrap';
+      wrap.setAttribute('aria-live', 'polite');
+      document.body.appendChild(wrap);
+    }
+    const t = document.createElement('div');
+    t.className = `toast toast-${variant}`;
+    t.innerHTML = html;
+    wrap.appendChild(t);
+    setTimeout(() => {
+      t.classList.add('out');
+      setTimeout(() => t.remove(), 350);
+    }, duration);
+  }
+
+  /* --- Peringkat Arsitek (berdasarkan total bintang) --- */
+  const RANKS = [
+    { min: 0, title: 'Murid Magang', icon: '🌱' },
+    { min: 10, title: 'Asisten Arsitek', icon: '👷' },
+    { min: 25, title: 'Arsitek Muda', icon: '📐' },
+    { min: 45, title: 'Arsitek Mahir', icon: '🏗️' },
+    { min: 65, title: 'Master Arsitek', icon: '🏆' }
+  ];
+  function getRank(stars) {
+    let idx = 0;
+    RANKS.forEach((r, i) => { if (stars >= r.min) idx = i; });
+    const cur = RANKS[idx];
+    const next = RANKS[idx + 1] || null;
+    const pct = next ? Math.round(((stars - cur.min) / (next.min - cur.min)) * 100) : 100;
+    return { ...cur, idx, next, pct };
+  }
+  function renderRankCard(el) {
+    if (!el) return;
+    const stars = GameEngine.getTotalStars();
+    const r = getRank(stars);
+    el.innerHTML = `
+      <div class="rank-icon">${r.icon}</div>
+      <div class="rank-body">
+        <div class="rank-label">Peringkat</div>
+        <div class="rank-title">${r.title}</div>
+        <div class="rank-bar"><div class="rank-bar-fill" style="width:${r.pct}%"></div></div>
+        <div class="rank-next">${r.next ? `${r.next.min - stars} ⭐ lagi menuju <b>${r.next.title}</b>` : 'Peringkat tertinggi tercapai! 🎉'}</div>
+      </div>`;
+  }
+
+  /* --- Sistem Lencana (Achievements) --- */
+  const Achievements = (() => {
+    const KEY = 'arsitekCilik_achievements_v1';
+    const DEFS = [
+      { id: 'first_mission', icon: '🧱', title: 'Batu Pertama', desc: 'Selesaikan misi pertamamu.' },
+      { id: 'perfect', icon: '🎯', title: 'Presisi Sempurna', desc: 'Selesaikan misi tanpa salah dan tanpa bantuan.' },
+      { id: 'independent', icon: '🦉', title: 'Arsitek Mandiri', desc: 'Selesaikan 5 misi tanpa membuka bantuan.', goal: 5, stat: 'noHint' },
+      { id: 'boss_slayer', icon: '👑', title: 'Penakluk Boss', desc: 'Kalahkan satu Boss.' },
+      { id: 'boss_flawless', icon: '🛡️', title: 'Tanpa Goresan', desc: 'Kalahkan Boss tanpa kehilangan nyawa.' },
+      { id: 'world_master', icon: '🗺️', title: 'Penguasa Wilayah', desc: 'Selesaikan semua misi di satu dunia.' },
+      { id: 'star_30', icon: '🌟', title: 'Pengumpul Bintang', desc: 'Kumpulkan 30 bintang.', goal: 30, stat: 'stars' },
+      { id: 'all_missions', icon: '🏛️', title: 'Arsitek Agung', desc: 'Selesaikan seluruh 25 misi.', goal: 25, stat: 'missions' },
+      { id: 'star_75', icon: '💎', title: 'Mahakarya', desc: 'Raih 75 bintang sempurna.', goal: 75, stat: 'stars' },
+      { id: 'speed_10', icon: '⚡', title: 'Refleks Kilat', desc: 'Jawab 10 soal benar di Ujian Kilat.' },
+      { id: 'speed_20', icon: '🌩️', title: 'Secepat Petir', desc: 'Jawab 20 soal benar di Ujian Kilat.' },
+      { id: 'combo_8', icon: '🔥', title: 'Combo Membara', desc: 'Capai combo x8 di Ujian Kilat.' },
+      { id: 'lab_triples', icon: '🔬', title: 'Peneliti Tripel', desc: 'Temukan 3 tripel Pythagoras berbeda di Lab.', goal: 3, stat: 'triples' }
+    ];
+    let data = { unlocked: {}, noHint: 0, triples: [] };
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) data = Object.assign(data, JSON.parse(raw));
+    } catch (e) { /* abaikan */ }
+    function save() {
+      try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* abaikan */ }
+    }
+    function has(id) { return !!data.unlocked[id]; }
+    function unlock(id) {
+      if (has(id)) return false;
+      const def = DEFS.find(d => d.id === id);
+      if (!def) return false;
+      data.unlocked[id] = new Date().toLocaleDateString('id-ID');
+      save();
+      setTimeout(() => {
+        GameAudio.star();
+        showToast(`<span class="toast-icon">${def.icon}</span><div><b>Lencana Baru!</b><br>${def.title}</div>`, 'badge', 3400);
+      }, 350);
+      return true;
+    }
+    function statValue(stat) {
+      if (stat === 'stars') return GameEngine.getTotalStars();
+      if (stat === 'missions') return GameEngine.getTotalCompleted();
+      if (stat === 'noHint') return data.noHint;
+      if (stat === 'triples') return data.triples.length;
+      return 0;
+    }
+    function checkProgress() {
+      const stars = GameEngine.getTotalStars();
+      const done = GameEngine.getTotalCompleted();
+      if (done >= 1) unlock('first_mission');
+      if (stars >= 30) unlock('star_30');
+      if (stars >= 75) unlock('star_75');
+      if (done >= 25) unlock('all_missions');
+      for (let w = 0; w < 5; w++) {
+        if (GameEngine.getWorldProgress(w) === 5) { unlock('world_master'); break; }
+      }
+    }
+    function onLevelComplete({ attempts, hints, isBoss, livesLost }) {
+      if (hints === 0) {
+        data.noHint++;
+        save();
+        if (data.noHint >= 5) unlock('independent');
+      }
+      if (attempts === 0 && hints === 0) unlock('perfect');
+      if (isBoss) {
+        unlock('boss_slayer');
+        if (livesLost === 0) unlock('boss_flawless');
+      }
+      checkProgress();
+    }
+    function onSpeedEnd(correct, maxCombo) {
+      if (correct >= 10) unlock('speed_10');
+      if (correct >= 20) unlock('speed_20');
+      if (maxCombo >= 8) unlock('combo_8');
+    }
+    function onTripleFound(key) {
+      if (!data.triples.includes(key)) {
+        data.triples.push(key);
+        save();
+        if (data.triples.length >= 3) unlock('lab_triples');
+      }
+    }
+    function reset() {
+      data = { unlocked: {}, noHint: 0, triples: [] };
+      save();
+    }
+    function list() {
+      return DEFS.map(d => ({
+        ...d,
+        unlocked: has(d.id),
+        date: data.unlocked[d.id] || null,
+        progress: d.goal ? Math.min(d.goal, statValue(d.stat)) : null
+      }));
+    }
+    function count() { return Object.keys(data.unlocked).length; }
+    return { onLevelComplete, onSpeedEnd, onTripleFound, checkProgress, list, count, total: DEFS.length, reset };
+  })();
 
   /* --- Web Speech API (Text-to-Speech Offline) --- */
   const SpeechHelper = {
@@ -140,6 +315,11 @@
   /* --- Screen Router --- */
   function showScreen(name, options = {}) {
     SpeechHelper.stop();
+    closeAllOverlays();
+    // Simpan satu entri riwayat agar tombol Back HP kembali ke layar sebelumnya, bukan keluar aplikasi
+    if (name !== 'splash' && !historyArmed) {
+      try { history.pushState({ arsitek: true }, ''); historyArmed = true; } catch (e) { /* abaikan */ }
+    }
     if (currentScreen === 'speed' && name !== 'speed') {
       if (speedTimerInterval) {
         clearInterval(speedTimerInterval);
@@ -170,7 +350,7 @@
     const titles = {
       splash: '', menu: 'Menu Utama', world: 'Pilih Dunia', level: 'Pilih Level',
       story: 'Cerita', challenge: '', result: 'Hasil', formula: 'Pelajari Rumus', about: 'Tentang',
-      lab: 'Studio Lab Geometri', speed: 'Ujian Kilat Pythagoras'
+      lab: 'Studio Lab Geometri', speed: 'Ujian Kilat Pythagoras', badges: 'Koleksi Lencana'
     };
     headerTitle.textContent = options.title || titles[name] || '';
 
@@ -191,7 +371,31 @@
       case 'about': renderAbout(); break;
       case 'lab': renderLab(); break;
       case 'speed': renderSpeedScreen(); break;
+      case 'badges': renderBadges(); break;
     }
+    // Gulir ke atas setiap pindah layar
+    if (target) target.scrollTop = 0;
+  }
+  let historyArmed = false;
+
+  /* --- Layar Koleksi Lencana --- */
+  function renderBadges() {
+    const grid = $('badge-grid');
+    const summary = $('badge-summary');
+    if (!grid) return;
+    const items = Achievements.list();
+    if (summary) {
+      summary.innerHTML = `<b>${Achievements.count()}</b> / ${Achievements.total} lencana terkumpul`;
+    }
+    grid.innerHTML = items.map(b => `
+      <div class="badge-card${b.unlocked ? ' unlocked' : ''}">
+        <div class="badge-icon">${b.unlocked ? b.icon : '🔒'}</div>
+        <div class="badge-title">${b.title}</div>
+        <div class="badge-desc">${b.desc}</div>
+        ${b.unlocked
+          ? `<div class="badge-date">✓ ${b.date}</div>`
+          : (b.progress !== null ? `<div class="badge-progress"><div style="width:${Math.round((b.progress / b.goal) * 100)}%"></div></div><div class="badge-date">${b.progress}/${b.goal}</div>` : '')}
+      </div>`).join('');
   }
 
   /* --- Back Navigation --- */
@@ -207,6 +411,7 @@
       case 'formula': showScreen('menu'); break;
       case 'about': showScreen('menu'); break;
       case 'lab': showScreen('menu'); break;
+      case 'badges': showScreen('menu'); break;
       case 'speed':
         if (speedTimerInterval) {
           clearInterval(speedTimerInterval);
@@ -237,7 +442,7 @@
 
   /* --- Menu Screen & Mascot --- */
   const mascotQuotes = [
-    'Halo! Aku <b>Adi si Arsitek Cilik</b> 👷‍♂️📐<br>Ayo jelajahi 5 dunia & taklukkan 25 tantangan geometri!',
+    'Halo! Aku <b>Acil si Arsitek Cilik</b> 👷‍♂️📐<br>Ayo jelajahi 5 dunia & taklukkan 25 tantangan geometri!',
     'Tahukah kamu? Pada segitiga siku-siku berlaku rumus <b>a² + b² = c²</b>!',
     'Arsitektur dan struktur bangunan sarat dengan keindahan konsep geometri!',
     'Keliling adalah garis batas luar, sedangkan luas adalah bidang di dalamnya!',
@@ -266,6 +471,31 @@
     if (starEl) starEl.textContent = GameEngine.getTotalStars();
     const levelEl = $('menu-level-count');
     if (levelEl) levelEl.textContent = GameEngine.getTotalCompleted();
+    renderRankCard($('menu-rank-card'));
+    const badgeCount = $('menu-badge-count');
+    if (badgeCount) badgeCount.textContent = `${Achievements.count()}/${Achievements.total}`;
+
+    // Tombol utama: "Lanjutkan" jika sudah pernah bermain
+    const playBtn = $('btn-play');
+    if (playBtn) {
+      const done = GameEngine.getTotalCompleted();
+      playBtn.innerHTML = done > 0
+        ? (done >= 25 ? '🏆 Jelajahi Lagi Petualangan' : `🎮 Lanjutkan Petualangan (${done}/25)`)
+        : '🎮 Mulai Petualangan (25 Misi)';
+    }
+  }
+
+  /* --- Metadata tipe tantangan (ikon & label untuk kartu level) --- */
+  const TYPE_META = {
+    slider: { icon: '🎚️', label: 'Geser' },
+    input: { icon: '✍️', label: 'Hitung' },
+    mcq: { icon: '🔘', label: 'Pilih' },
+    puzzle: { icon: '🧩', label: 'Puzzle' },
+    formulaSort: { icon: '🔤', label: 'Susun' },
+    boss: { icon: '👑', label: 'Boss' }
+  };
+  function worldStars(w) {
+    return GameEngine.progress()[w].reduce((sum, l) => sum + (l.stars || 0), 0);
   }
 
   /* --- World Select Screen (Dashboard Petualangan) --- */
@@ -317,6 +547,7 @@
           <h3>${w.title}</h3>
           <p>${w.subtitle}</p>
           <div class="world-progress"><div class="world-progress-fill" style="width:${(done / 5) * 100}%"></div></div>
+          <div class="world-meta"><span>🏆 ${done}/5 misi</span><span>⭐ ${worldStars(i)}/15</span>${done === 5 ? '<span class="world-done-chip">Selesai ✓</span>' : ''}</div>
         </div>
       `;
       if (unlocked) {
@@ -326,7 +557,18 @@
           showScreen('level');
         });
       }
+      makeKeyboardClickable(card, `${w.title}, ${done} dari 5 misi selesai`);
       grid.appendChild(card);
+    });
+  }
+
+  /** Kartu berbentuk div bisa difokus & diaktifkan dengan Enter/Spasi */
+  function makeKeyboardClickable(el, label) {
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    if (label) el.setAttribute('aria-label', label);
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
     });
   }
 
@@ -360,18 +602,26 @@
         const starHtml = [0, 1, 2].map(i =>
           `<span class="star${i < stars ? ' filled' : ''}">${i < stars ? '★' : '☆'}</span>`
         ).join('');
-        card.innerHTML = `<span class="level-number">${isBoss ? '👑' : (l + 1)}</span><div class="level-stars">${starHtml}</div>`;
+        const meta = TYPE_META[levelData.type] || TYPE_META.input;
+        const shortTitle = levelData.title.replace(/^Boss:\s*/, '');
+        card.innerHTML = `
+          <span class="level-type-chip">${meta.icon} ${meta.label}</span>
+          <span class="level-number">${isBoss ? '👑' : (l + 1)}</span>
+          <span class="level-title">${shortTitle}</span>
+          <div class="level-stars">${starHtml}</div>
+          ${prog.completed ? '<span class="level-done-tick">✓</span>' : ''}`;
         card.addEventListener('click', () => {
           GameAudio.click();
           selectedLevel = l;
           currentLevelData = levelData;
           // Show story if first time entering this world's first level
-          if (l === 0 && !prog.completed) {
+          if (l === 0 && GameEngine.getWorldProgress(selectedWorld) === 0) {
             showScreen('story');
           } else {
             startChallenge();
           }
         });
+        makeKeyboardClickable(card, `Misi ${l + 1}: ${levelData.title}, ${prog.stars} bintang`);
       }
       grid.appendChild(card);
     }
@@ -479,6 +729,11 @@
     bossIndex = 0;
     bossLives = 3;
     bossCorrect = 0;
+    livesLostInBoss = 0;
+    bossHintsTotal = 0;
+    // Acak urutan opsi agar jawaban benar tidak selalu di posisi yang sama
+    mcqOrder = currentLevelData.options ? shuffledIndices(currentLevelData.options.length) : [];
+    reasoningOrder = currentLevelData.reasoningQuestion ? shuffledIndices(currentLevelData.reasoningQuestion.options.length) : [];
     GameEngine.state.sliderValue = currentLevelData.sliderConfig ? currentLevelData.sliderConfig.min : 1;
     GameEngine.state.puzzleMatches = {};
     if (currentLevelData.type === 'formulaSort' && currentLevelData.formulaSortConfig) {
@@ -544,10 +799,10 @@
           </div>
           <div class="reasoning-prompt">${rq.prompt}</div>
           <div class="reasoning-options" id="reasoning-options">
-            ${rq.options.map((opt, i) => `
-              <button class="reasoning-btn" data-index="${i}">
-                <span class="reasoning-badge">${String.fromCharCode(65 + i)}</span>
-                <span class="reasoning-text">${opt.text}</span>
+            ${reasoningOrder.map((origIdx, pos) => `
+              <button class="reasoning-btn" data-index="${origIdx}">
+                <span class="reasoning-badge">${String.fromCharCode(65 + pos)}</span>
+                <span class="reasoning-text">${rq.options[origIdx].text}</span>
               </button>
             `).join('')}
           </div>
@@ -714,16 +969,22 @@
     return html;
   }
 
-  function renderMCQType(ld) {
-    let html = '<div class="mcq-grid">';
+  function renderMCQOptions(options, order) {
     const labels = ['A', 'B', 'C', 'D'];
-    ld.options.forEach((opt, i) => {
-      html += `<button class="mcq-option" data-index="${i}" data-value="${opt.value}">
-        <span class="mcq-option-label">${labels[i]}</span> ${opt.text}
+    const idxs = order && order.length === options.length ? order : options.map((_, i) => i);
+    let html = '<div class="mcq-grid">';
+    idxs.forEach((origIdx, pos) => {
+      const opt = options[origIdx];
+      html += `<button class="mcq-option" data-index="${origIdx}" data-value="${opt.value}">
+        <span class="mcq-option-label">${labels[pos]}</span> ${opt.text}
       </button>`;
     });
     html += '</div>';
     return html;
+  }
+
+  function renderMCQType(ld) {
+    return renderMCQOptions(ld.options, mcqOrder);
   }
 
   function renderPuzzleType(ld) {
@@ -732,7 +993,7 @@
 
     // Triangle visual
     html += `<div class="challenge-visual" style="aspect-ratio:4/3;max-width:350px;margin:0 auto 12px">
-      ${GameEngine.renderShapeSVG({ shape: 'rightTriangle', shapeParams: { a: cfg.triangle.a, b: cfg.triangle.b, c: cfg.triangle.c, unknown: '', labels: { a: 'a=3', b: 'b=4', c: 'c=5' } } })}
+      ${GameEngine.renderShapeSVG({ shape: 'rightTriangle', shapeParams: { a: cfg.triangle.a, b: cfg.triangle.b, c: cfg.triangle.c, unknown: '', labels: { a: String(cfg.triangle.a), b: String(cfg.triangle.b), c: String(cfg.triangle.c) } } })}
     </div>`;
 
     // Drop zones
@@ -766,9 +1027,13 @@
 
     let html = '';
     // Boss header
+    const totalQ = ld.bossQuestions.length;
     html += `<div class="boss-header">
-      <div class="boss-lives" id="boss-lives">${renderLives()}</div>
-      <div class="boss-progress">${renderBossDots()}</div>
+      <div class="boss-lives" id="boss-lives" aria-label="Sisa nyawa ${bossLives}">${renderLives()}</div>
+      <div class="boss-progress-wrap">
+        <div class="boss-progress-label">Soal ${bossIndex + 1}/${totalQ}</div>
+        <div class="boss-progress">${renderBossDots()}</div>
+      </div>
     </div>`;
 
     // Learning goal
@@ -793,21 +1058,15 @@
         <button class="btn btn-primary" id="btn-submit">Periksa Jawaban</button>
       </div>`;
     } else if (bq.type === 'mcq') {
-      let mcqHtml = '<div class="mcq-grid">';
-      const labels = ['A', 'B', 'C', 'D'];
-      bq.options.forEach((opt, i) => {
-        mcqHtml += `<button class="mcq-option" data-index="${i}" data-value="${opt.value}">
-          <span class="mcq-option-label">${labels[i]}</span> ${opt.text}
-        </button>`;
-      });
-      mcqHtml += '</div>';
-      html += mcqHtml;
+      bossMcqOrder = shuffledIndices(bq.options.length);
+      html += renderMCQOptions(bq.options, bossMcqOrder);
     }
 
     // Hint area
     html += `<div id="hint-area"></div>`;
+    const bHints = bq.hints || [];
     html += `<div class="challenge-actions">
-      <button class="btn btn-sm btn-hint" id="btn-hint">💡 Petunjuk</button>
+      <button class="btn btn-sm btn-hint" id="btn-hint">💡 Petunjuk ${bHints.length ? `(1/${bHints.length})` : ''}</button>
     </div>`;
 
     area.innerHTML = html;
@@ -968,6 +1227,13 @@
           const hintTier = typeof hintObj === 'object' && hintObj.tier ? hintObj.tier : `Tahap ${challengeHintsUsed + 1}`;
           hintArea.innerHTML = `<div class="hint-popup"><div class="hint-label">💡 Petunjuk: ${hintTier}</div>${hintText}</div>`;
           challengeHintsUsed++;
+          if (challengeHintsUsed < hints.length) {
+            btnHint.textContent = `💡 Petunjuk (${challengeHintsUsed + 1}/${hints.length})`;
+          } else {
+            btnHint.textContent = '💡 Semua Petunjuk Terbuka';
+            btnHint.disabled = true;
+            btnHint.style.opacity = '0.6';
+          }
         }
       });
     }
@@ -1018,6 +1284,8 @@
         }
         // Find drop target
         const touch = e.changedTouches[0];
+        // Ketukan tanpa geser ditangani oleh mode "ketuk lalu pilih sisi"
+        if (Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY) < 12) { draggedEl = null; return; }
         const target = document.elementFromPoint(touch.clientX, touch.clientY);
         const dz = target ? target.closest('.puzzle-dropzone') : null;
         if (dz && draggedEl) {
@@ -1031,6 +1299,34 @@
         clone.style.left = (touch.clientX - 30) + 'px';
         clone.style.top = (touch.clientY - 20) + 'px';
       }
+    });
+
+    // Alternatif ketuk: ketuk kotak luas, lalu ketuk sisi tujuan (lebih mudah di HP)
+    let selectedEl = null;
+    draggables.forEach(el => {
+      el.addEventListener('click', () => {
+        if (el.classList.contains('placed')) return;
+        GameAudio.click();
+        draggables.forEach(d => d.classList.remove('selected'));
+        if (selectedEl === el) {
+          selectedEl = null;
+          dropzones.forEach(d => d.classList.remove('awaiting'));
+          return;
+        }
+        selectedEl = el;
+        el.classList.add('selected');
+        dropzones.forEach(d => { if (!d.classList.contains('correct')) d.classList.add('awaiting'); });
+      });
+    });
+    dropzones.forEach(dz => {
+      dz.addEventListener('click', () => {
+        if (!selectedEl) return;
+        const el = selectedEl;
+        selectedEl = null;
+        el.classList.remove('selected');
+        dropzones.forEach(d => d.classList.remove('awaiting'));
+        handlePuzzleDrop(ld, dz, el);
+      });
     });
 
     dropzones.forEach(dz => {
@@ -1050,6 +1346,7 @@
   }
 
   function handlePuzzleDrop(ld, dropzone, dragEl) {
+    if (dropzone.classList.contains('correct') || dragEl.classList.contains('placed') || overlayOpen()) return;
     const dragVal = parseInt(dragEl.dataset.value);
     const correctVal = parseInt(dropzone.dataset.correct);
     const dzId = dropzone.id.replace('dz-', '');
@@ -1069,7 +1366,8 @@
       if (allDone) {
         const earnedStars = GameEngine.calcLevelStars(challengeAttempts, challengeHintsUsed);
         setTimeout(() => {
-          showFeedback(true, '🎉 Terbukti! a² + b² = c²\n9 + 16 = 25 ✓', () => {
+          const t = cfg.triangle;
+          showFeedback(true, `🎉 Terbukti! a² + b² = c²\n${t.a * t.a} + ${t.b * t.b} = ${t.c * t.c} ✓`, () => {
             finishLevel(earnedStars);
           });
         }, 500);
@@ -1077,6 +1375,7 @@
     } else {
       // Wrong match
       GameAudio.wrong();
+      vibrate(80);
       challengeAttempts++;
       updateLiveStars();
       dropzone.style.animation = 'shake 0.4s';
@@ -1164,8 +1463,10 @@
     // Touch Drag Support for Pieces
     document.querySelectorAll('.formula-piece:not(.placed)').forEach(pieceEl => {
       let clone = null;
+      let startX = 0, startY = 0;
       pieceEl.addEventListener('touchstart', (e) => {
         const touch = e.touches[0];
+        startX = touch.clientX; startY = touch.clientY;
         clone = pieceEl.cloneNode(true);
         clone.style.position = 'fixed';
         clone.style.pointerEvents = 'none';
@@ -1191,6 +1492,8 @@
           clone = null;
         }
         const touch = e.changedTouches[0];
+        if (Math.hypot(touch.clientX - startX, touch.clientY - startY) < 12) return; // ketukan biasa → ditangani 'click'
+        e.preventDefault();
         const target = document.elementFromPoint(touch.clientX, touch.clientY);
         const slotEl = target ? target.closest('.formula-slot') : null;
         if (slotEl) {
@@ -1288,7 +1591,7 @@
 
   /* --- Handle Submit (Input, Slider, FormulaSort) --- */
   function handleSubmit(ld) {
-    if (GameEngine.isSubmitLocked()) return;
+    if (GameEngine.isSubmitLocked() || overlayOpen()) return;
     GameEngine.lockSubmit();
 
     if (ld.type === 'formulaSort') {
@@ -1329,6 +1632,7 @@
       });
     } else {
       GameAudio.wrong();
+      vibrate(80);
       challengeAttempts++;
       updateLiveStars();
 
@@ -1354,7 +1658,7 @@
 
   /* --- Handle MCQ --- */
   function handleMCQ(ld, btn) {
-    if (GameEngine.isSubmitLocked()) return;
+    if (GameEngine.isSubmitLocked() || overlayOpen()) return;
     GameEngine.lockSubmit();
 
     const idx = parseInt(btn.dataset.index);
@@ -1392,7 +1696,7 @@
 
   /* --- Boss Submit --- */
   function handleBossSubmit(bq) {
-    if (GameEngine.isSubmitLocked()) return;
+    if (GameEngine.isSubmitLocked() || overlayOpen()) return;
     GameEngine.lockSubmit();
 
     const input = $('input-answer');
@@ -1424,10 +1728,10 @@
       setTimeout(() => input.classList.remove('error'), 500);
       setTimeout(() => input.focus(), 250);
 
+      livesLostInBoss++;
+      vibrate([60, 40, 60]);
       if (bossLives <= 0) {
-        showFeedback(false, '💔 Nyawa habis! Jangan menyerah, seorang arsitek sejati belajar dari kesalahan.', () => {
-          finishBoss();
-        });
+        showBossGameOver();
       } else {
         const fb = typeof bq.feedbackWrong === 'function' ? bq.feedbackWrong(userVal) : 'Jawaban belum tepat!';
         showFeedback(false, fb + `\n\n❤️ Sisa nyawa: ${bossLives}`);
@@ -1436,7 +1740,7 @@
   }
 
   function handleBossMCQ(bq, btn) {
-    if (GameEngine.isSubmitLocked()) return;
+    if (GameEngine.isSubmitLocked() || overlayOpen()) return;
     GameEngine.lockSubmit();
 
     const idx = parseInt(btn.dataset.index);
@@ -1452,6 +1756,9 @@
     } else {
       GameAudio.loseLife();
       bossLives--;
+      livesLostInBoss++;
+      challengeAttempts++;
+      vibrate([60, 40, 60]);
       btn.classList.add('wrong');
 
       // Update hearts immediately
@@ -1460,7 +1767,7 @@
 
       if (bossLives <= 0) {
         const fb = bq.feedbackByOption ? bq.feedbackByOption[idx] : '';
-        setTimeout(() => showFeedback(false, '💔 Nyawa habis! ' + fb, () => finishBoss()), 500);
+        setTimeout(() => showBossGameOver(fb), 500);
       } else {
         const fb = bq.feedbackByOption ? bq.feedbackByOption[idx] : 'Coba lagi!';
         setTimeout(() => showFeedback(false, (fb || 'Jawaban kurang tepat!') + `\n\n❤️ Sisa nyawa: ${bossLives}`, () => {
@@ -1472,6 +1779,7 @@
 
   function nextBossQuestion() {
     bossIndex++;
+    bossHintsTotal += challengeHintsUsed;
     challengeHintsUsed = 0;
     if (bossIndex >= currentLevelData.bossQuestions.length || bossLives <= 0) {
       finishBoss();
@@ -1489,11 +1797,12 @@
     finishLevel(earnedStars);
   }
 
-  function showBossGameOver() {
+  function showBossGameOver(extra = '') {
     GameAudio.wrong();
-    showFeedback(false, '💔 Kamu kehabisan nyawa saat menghadapi Boss!\n\nJangan berkecil hati! Pelajari kembali rumus dan strategi geometrimu, lalu coba lagi.', () => {
-      startChallenge();
-    });
+    const msg = (extra ? extra + '\n\n' : '') +
+      `💔 Nyawa habis setelah menjawab benar ${bossCorrect} dari ${currentLevelData.bossQuestions.length} soal.\n` +
+      'Jangan berkecil hati! Pelajari kembali rumus dan strateginya, lalu coba lagi.';
+    showFeedback(false, msg, () => startChallenge(), { title: 'Boss Belum Takluk 💪', button: '🔄 Coba Lagi Boss' });
   }
 
   /* --- Finish Level with Post-Level Reflection (Deep Learning) --- */
@@ -1509,8 +1818,23 @@
   }
 
   function finalizeLevelComplete(earnedStars = 3) {
+    const prevBest = GameEngine.progress()[selectedWorld][selectedLevel].stars || 0;
+    const wasCompleted = GameEngine.progress()[selectedWorld][selectedLevel].completed;
+    const rankBefore = getRank(GameEngine.getTotalStars()).idx;
     const result = GameEngine.completeLevel(selectedWorld, selectedLevel, earnedStars, challengeAttempts);
+    const isBoss = currentLevelData && currentLevelData.type === 'boss';
+    const hints = isBoss ? bossHintsTotal + challengeHintsUsed : challengeHintsUsed;
+    result.prevBest = prevBest;
+    result.firstClear = !wasCompleted;
+    result.attempts = challengeAttempts;
+    result.hints = hints;
+    result.isBoss = isBoss;
+    result.livesLeft = bossLives;
+    const rankAfter = getRank(GameEngine.getTotalStars());
+    result.rankUp = rankAfter.idx > rankBefore ? rankAfter : null;
+    Achievements.onLevelComplete({ attempts: challengeAttempts, hints, isBoss, livesLost: livesLostInBoss });
     GameAudio.levelComplete();
+    vibrate([40, 60, 40]);
     GameEngine.startConfetti();
     setTimeout(() => GameEngine.stopConfetti(), 3000);
     showScreen('result', result);
@@ -1534,9 +1858,9 @@
     if (rc.options && rc.options.length) {
       choicesHtml = `
         <div class="reflection-choices" id="reflection-choices">
-          ${rc.options.map((opt, i) => `
-            <button class="reflection-opt-btn" data-index="${i}">
-              <span style="font-weight:700;margin-right:6px">${String.fromCharCode(65 + i)}.</span> ${opt.text}
+          ${shuffledIndices(rc.options.length).map((origIdx, pos) => `
+            <button class="reflection-opt-btn" data-index="${origIdx}">
+              <span style="font-weight:700;margin-right:6px">${String.fromCharCode(65 + pos)}.</span> ${rc.options[origIdx].text}
             </button>
           `).join('')}
         </div>
@@ -1620,7 +1944,7 @@
   }
 
   /* --- Feedback Overlay --- */
-  function showFeedback(success, message, onClose) {
+  function showFeedback(success, message, onClose, opts = {}) {
     // Remove existing
     const existing = document.querySelector('.feedback-overlay');
     if (existing) existing.remove();
@@ -1634,27 +1958,39 @@
     overlay.innerHTML = `
       <div class="feedback-card ${success ? 'success' : 'error'}">
         <div style="width:80px;height:100px;margin:0 auto 8px">${GameEngine.getMascotSVG(mascotExpr, 80)}</div>
-        <div class="feedback-title">${success ? 'Benar! 🎉' : 'Belum Tepat 🤔'}</div>
+        <div class="feedback-title">${opts.title || (success ? 'Benar! 🎉' : 'Belum Tepat 🤔')}</div>
         <div class="feedback-text">${lines.map(l => `<p style="margin-bottom:6px">${l}</p>`).join('')}</div>
-        <button class="btn ${success ? 'btn-primary' : 'btn-accent'}" id="btn-feedback-close">${success ? 'Lanjut →' : 'Coba Lagi'}</button>
+        <button class="btn ${success ? 'btn-primary' : 'btn-accent'}" id="btn-feedback-close">${opts.button || (success ? 'Lanjut →' : 'Coba Lagi')}</button>
       </div>
     `;
 
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
     document.body.appendChild(overlay);
 
-    $('btn-feedback-close').addEventListener('click', () => {
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
       GameAudio.click();
       overlay.remove();
+      document.removeEventListener('keydown', onKey);
       if (onClose) onClose();
-    });
+    };
+    const onKey = (e) => {
+      if (!document.body.contains(overlay)) { document.removeEventListener('keydown', onKey); return; }
+      if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); close(); }
+    };
+    // Tunda sedikit agar tombol Enter yang dipakai untuk submit tidak langsung menutup pop-up
+    setTimeout(() => document.addEventListener('keydown', onKey), 250);
+
+    const closeBtn = $('btn-feedback-close');
+    closeBtn.addEventListener('click', close);
+    setTimeout(() => { try { closeBtn.focus({ preventScroll: true }); } catch (e) { /* abaikan */ } }, 260);
 
     // Close on overlay click (outside card)
     overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) {
-        GameAudio.click();
-        overlay.remove();
-        if (onClose) onClose();
-      }
+      if (e.target === overlay) close();
     });
   }
 
@@ -1668,6 +2004,7 @@
       for (let i = 0; i < 3; i++) {
         const span = document.createElement('span');
         span.className = `star-result${i < stars ? '' : ' empty'}`;
+        span.style.animationDelay = `${0.15 + i * 0.3}s`;
         span.textContent = i < stars ? '★' : '☆';
         starsContainer.appendChild(span);
         // Trigger star sound
@@ -1698,7 +2035,36 @@
     if (msgEl) msgEl.textContent = messages[stars] || messages[1];
 
     const mascot = $('result-mascot');
-    if (mascot) mascot.innerHTML = GameEngine.getMascotSVG(stars >= 2 ? 'happy' : 'normal', 80);
+    if (mascot) mascot.innerHTML = GameEngine.getMascotSVG(stars === 3 ? 'excited' : (stars >= 2 ? 'happy' : 'normal'), 80);
+
+    // Ringkasan performa
+    const detailEl = $('result-details');
+    if (detailEl) {
+      const ld = currentLevelData || {};
+      const chips = [];
+      chips.push(`<span class="result-chip">📍 ${ld.title || ''}</span>`);
+      if (opts.isBoss) {
+        chips.push(`<span class="result-chip">❤️ Sisa nyawa ${opts.livesLeft}/3</span>`);
+      } else if (opts.attempts !== undefined) {
+        chips.push(`<span class="result-chip">${opts.attempts === 0 ? '🎯 Benar di percobaan pertama' : `🔁 ${opts.attempts} kali salah`}</span>`);
+      }
+      if (opts.hints !== undefined) {
+        chips.push(`<span class="result-chip">${opts.hints === 0 ? '🦉 Tanpa bantuan' : `💡 ${opts.hints} bantuan dipakai`}</span>`);
+      }
+      let extra = '';
+      if (opts.prevBest && stars > opts.prevBest) {
+        extra = `<div class="result-improve">📈 Rekor baru! Naik dari ${opts.prevBest} ke ${stars} bintang</div>`;
+      } else if (opts.prevBest && stars <= opts.prevBest && !opts.firstClear) {
+        extra = `<div class="result-improve muted">Bintang terbaikmu di misi ini: ${opts.prevBest} ⭐</div>`;
+      }
+      if (stars < 3) {
+        extra += `<div class="result-tip">Tip: jawab benar di percobaan pertama dan pakai maksimal 1 bantuan untuk meraih ⭐⭐⭐</div>`;
+      }
+      detailEl.innerHTML = `<div class="result-chips">${chips.join('')}</div>${extra}`;
+    }
+    if (opts.rankUp) {
+      setTimeout(() => showToast(`<span class="toast-icon">${opts.rankUp.icon}</span><div><b>Naik Peringkat!</b><br>Kamu kini ${opts.rankUp.title}</div>`, 'rank', 3600), 900);
+    }
 
     // Update header score display
     if (headerScore) headerScore.textContent = `⭐ ${GameEngine.getTotalStars()}/75`;
@@ -1798,6 +2164,49 @@
     if (aboutMascotEl) aboutMascotEl.innerHTML = GameEngine.getMascotSVG('happy', 85);
   }
 
+  /* --- Dialog Konfirmasi (pengganti window.confirm) --- */
+  function showConfirm(title, message, confirmLabel, onConfirm) {
+    closeAllOverlays();
+    const overlay = document.createElement('div');
+    overlay.className = 'feedback-overlay confirm-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.innerHTML = `
+      <div class="feedback-card error">
+        <div class="feedback-icon">⚠️</div>
+        <div class="feedback-title">${title}</div>
+        <div class="feedback-text"><p>${message}</p></div>
+        <div class="confirm-actions">
+          <button class="btn btn-outline" data-act="cancel">Batal</button>
+          <button class="btn btn-accent" data-act="ok">${confirmLabel}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-act]');
+      if (e.target === overlay || (act && act.dataset.act === 'cancel')) {
+        GameAudio.click();
+        overlay.remove();
+      } else if (act && act.dataset.act === 'ok') {
+        GameAudio.click();
+        overlay.remove();
+        onConfirm();
+      }
+    });
+  }
+
+  function resetAllProgress() {
+    showConfirm('Hapus Semua Progres?', 'Semua bintang, misi selesai, lencana, dan rekor Ujian Kilat akan dihapus. Tindakan ini tidak bisa dibatalkan.', 'Ya, Hapus', () => {
+      GameEngine.initProgress();
+      GameEngine.saveGame();
+      Achievements.reset();
+      try { localStorage.removeItem('arsitekCilik_speed_record_v2'); } catch (e) { /* abaikan */ }
+      if (headerScore) headerScore.textContent = `⭐ 0/75`;
+      showToast('<span class="toast-icon">🧹</span><div>Progres berhasil direset. Selamat memulai lagi!</div>', 'info');
+      showScreen('menu');
+    });
+  }
+
   /* ========================================================
      STUDIO LABORATORIUM GEOMETRI (INTERACTIVE SANDBOX)
      ======================================================== */
@@ -1856,6 +2265,7 @@
 
     const badge = $('lab-triple-badge');
     const badgeText = $('lab-triple-text');
+    if (isTriple) Achievements.onTripleFound(`${Math.min(a, b)}-${Math.max(a, b)}-${c}`);
     if (badge && badgeText) {
       if (isTriple) {
         badge.classList.remove('hidden');
@@ -2388,6 +2798,10 @@
   let speedQuestionTimeout = null;
   let speedAnsweringLocked = false;
   let speedInitialized = false;
+  let speedOrder = [];       // urutan soal (diacak di dalam tiap tingkat)
+  let speedStartTs = 0;      // waktu mulai (untuk menghitung waktu tempuh sebenarnya)
+  const SPEED_WRONG_PENALTY = 3;   // detik
+  const SPEED_COMBO_BONUS = 1;     // detik, saat combo ≥ 3
 
   const SPEED_TOTAL_QUESTIONS = 25;
   const SPEED_REGULAR_QUESTIONS = 20;
@@ -2471,7 +2885,7 @@
           recStatusEl.style.color = '#F59E0B';
         } else {
           recStatusEl.textContent = `🎯 Rekor: Berhasil ${rec.correct} Soal Benar (${rec.time} Detik)`;
-          recStatusEl.style.color = 'var(--color-primary-green)';
+          recStatusEl.style.color = 'var(--c-primary)';
         }
       }
     } else {
@@ -2479,7 +2893,7 @@
       if (recTimeEl) recTimeEl.textContent = '-- s';
       if (recStatusEl) {
         recStatusEl.textContent = 'Belum ada rekor tersimpan. Ayo cetak rekor pertamamu!';
-        recStatusEl.style.color = 'var(--color-gray-500)';
+        recStatusEl.style.color = 'var(--c-text-light)';
       }
     }
 
@@ -2516,6 +2930,12 @@
     speedCorrectCount = 0;
     speedQuestionIndex = 0;
     speedAnsweringLocked = false;
+    speedStartTs = Date.now();
+    // Acak urutan soal di dalam setiap tingkat (5 soal per tingkat) agar tiap permainan terasa baru
+    speedOrder = [];
+    for (let tier = 0; tier < SPEED_TOTAL_QUESTIONS; tier += 5) {
+      speedOrder.push(...shuffle([tier, tier + 1, tier + 2, tier + 3, tier + 4]));
+    }
 
     if (speedTimerInterval) {
       clearInterval(speedTimerInterval);
@@ -2553,7 +2973,10 @@
     if (timerFill) {
       const pct = Math.max(0, Math.min(100, (speedTimeRemaining / 60) * 100));
       timerFill.style.width = `${pct}%`;
+      timerFill.classList.toggle('urgent', speedTimeRemaining <= 10);
     }
+    const timerTxt = $('speed-timer-text');
+    if (timerTxt) timerTxt.classList.toggle('urgent', speedTimeRemaining <= 10);
 
     const liveCorrect = $('speed-live-correct');
     if (liveCorrect) liveCorrect.textContent = speedCorrectCount;
@@ -2564,6 +2987,7 @@
     const comboBadge = $('speed-combo-badge');
     if (comboBadge) {
       comboBadge.style.transform = speedCombo > 1 ? 'scale(1.08)' : 'scale(1)';
+      comboBadge.classList.toggle('on-fire', speedCombo >= 3);
     }
   }
 
@@ -2928,7 +3352,7 @@
     if (speedTimeRemaining <= 0) return;
     speedAnsweringLocked = false;
 
-    const q = getSpeedQuestion(idx);
+    const q = getSpeedQuestion(speedOrder[idx] !== undefined ? speedOrder[idx] : idx);
 
     const catEl = $('speed-q-category');
     if (catEl) catEl.textContent = q.category;
@@ -2969,6 +3393,10 @@
           speedCorrectCount++;
           speedCombo++;
           if (speedCombo > speedMaxCombo) speedMaxCombo = speedCombo;
+          if (speedCombo >= 3) {
+            speedTimeRemaining = Math.min(60, speedTimeRemaining + SPEED_COMBO_BONUS);
+            showSpeedFloat(`+${SPEED_COMBO_BONUS}s 🔥`, 'bonus');
+          }
           updateSpeedStatus();
         } else {
           btn.classList.add('wrong');
@@ -2976,8 +3404,15 @@
             if (b.textContent === q.correctAnswer) b.classList.add('correct');
           });
           GameAudio.wrong();
+          vibrate(90);
           speedCombo = 1;
+          speedTimeRemaining = Math.max(0, speedTimeRemaining - SPEED_WRONG_PENALTY);
+          showSpeedFloat(`−${SPEED_WRONG_PENALTY}s`, 'penalty');
           updateSpeedStatus();
+          if (speedTimeRemaining <= 0) {
+            speedQuestionTimeout = setTimeout(() => endSpeedGame(false), 450);
+            return;
+          }
         }
 
         speedQuestionIndex++;
@@ -3002,7 +3437,18 @@
     });
   }
 
+  function showSpeedFloat(text, variant) {
+    const wrap = document.querySelector('#speed-game-card .speed-timer-wrap');
+    if (!wrap) return;
+    const f = document.createElement('span');
+    f.className = `speed-float ${variant}`;
+    f.textContent = text;
+    wrap.appendChild(f);
+    setTimeout(() => f.remove(), 900);
+  }
+
   function endSpeedGame(completedAll25 = false) {
+    if (currentScreen !== 'speed') return;
     if (speedTimerInterval) {
       clearInterval(speedTimerInterval);
       speedTimerInterval = null;
@@ -3019,8 +3465,10 @@
 
     GameAudio.fanfare();
 
-    // Waktu tempuh (detik): jika tamat 25 soal dihitung waktu pemakaiannya, jika waktu habis = 60 detik
-    const finishTime = completedAll25 ? Math.max(1, 60 - speedTimeRemaining) : (60 - speedTimeRemaining);
+    // Waktu tempuh (detik) dihitung dari jam nyata sejak mulai (bonus/penalti waktu tidak mengacaukan rekor)
+    const elapsed = Math.round((Date.now() - speedStartTs) / 1000);
+    const finishTime = Math.max(1, elapsed);
+    Achievements.onSpeedEnd(speedCorrectCount, speedMaxCombo);
 
     const titleEl = $('speed-result-title');
     const bannerEl = $('speed-time-record-banner');
@@ -3137,6 +3585,25 @@
     $('btn-speed').addEventListener('click', () => { GameAudio.click(); showScreen('speed'); });
     $('btn-formula').addEventListener('click', () => { GameAudio.click(); showScreen('formula'); });
     $('btn-about').addEventListener('click', () => { GameAudio.click(); showScreen('about'); });
+    const btnBadges = $('btn-badges');
+    if (btnBadges) btnBadges.addEventListener('click', () => { GameAudio.click(); showScreen('badges'); });
+    const btnReset = $('btn-reset-progress');
+    if (btnReset) btnReset.addEventListener('click', () => { GameAudio.click(); resetAllProgress(); });
+
+    // Tombol Back perangkat (Android/browser): kembali satu layar, bukan keluar dari game
+    window.addEventListener('popstate', () => {
+      historyArmed = false;
+      if (overlayOpen() && currentScreen !== 'challenge') {
+        closeAllOverlays();
+        try { history.pushState({ arsitek: true }, ''); historyArmed = true; } catch (e) { /* abaikan */ }
+      } else if (currentScreen !== 'menu' && currentScreen !== 'splash') {
+        goBack(); // showScreen() akan memasang ulang entri riwayat
+      }
+      // di menu utama: biarkan browser keluar/kembali seperti biasa
+    });
+
+    // Lencana yang mungkin sudah layak (mis. progres lama sebelum fitur lencana ada)
+    setTimeout(() => Achievements.checkProgress(), 1500);
 
     // Story continue
     $('btn-story-continue').addEventListener('click', () => { GameAudio.click(); startChallenge(); });
@@ -3159,7 +3626,7 @@
       // Check if unlocked
       if (GameEngine.isLevelUnlocked(selectedWorld, selectedLevel)) {
         currentLevelData = GameEngine.getLevelData(selectedWorld, selectedLevel);
-        if (selectedLevel === 0) {
+        if (selectedLevel === 0 && GameEngine.getWorldProgress(selectedWorld) === 0) {
           showScreen('story');
         } else {
           startChallenge();

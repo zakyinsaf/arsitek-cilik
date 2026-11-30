@@ -9,7 +9,7 @@
     content="Arsitek Cilik: Misi Pythagoras - Game edukasi matematika geometri dan Teorema Pythagoras bertema arsitektur bangunan untuk siswa SMP (DMGC 2026 FKIP USK).">
   <meta name="theme-color" content="#1B6B4A">
   <title>Arsitek Cilik: Misi Pythagoras — Game Matematika SMP (DMGC 2026)</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=3">
 </head>
 
 <body>
@@ -54,13 +54,17 @@
         <span class="pill-divider">•</span>
         <span>🏆 <strong id="menu-level-count">0</strong>/25 Misi Selesai</span>
       </div>
+      <div class="rank-card" id="menu-rank-card" aria-live="polite"></div>
       <div class="menu-buttons">
         <button id="btn-play" class="btn btn-primary btn-pulse">🎮 Mulai Petualangan (25 Misi)</button>
         <div class="menu-action-row">
           <button id="btn-lab" class="btn btn-secondary">🔬 Lab Geometri</button>
           <button id="btn-speed" class="btn btn-accent">⚡ Ujian Kilat</button>
         </div>
-        <button id="btn-formula" class="btn btn-outline">📐 Pelajari Rumus</button>
+        <div class="menu-action-row">
+          <button id="btn-formula" class="btn btn-outline">📐 Pelajari Rumus</button>
+          <button id="btn-badges" class="btn btn-outline">🏅 Lencana <span class="btn-count" id="menu-badge-count">0/13</span></button>
+        </div>
         <button id="btn-about" class="btn btn-subtle">ℹ️ Tentang Game</button>
       </div>
     </section>
@@ -134,6 +138,7 @@
       <div class="result-stars" id="result-stars"></div>
       <div class="result-badge-tier" id="result-badge-tier">Pencapaian Bintang</div>
       <div class="result-message" id="result-message"></div>
+      <div class="result-details" id="result-details"></div>
       <div id="victory-message" class="victory-message hidden"></div>
       <div class="result-buttons">
         <button id="btn-retry" class="btn btn-accent">🔄 Ulangi</button>
@@ -190,6 +195,12 @@
 
         <div class="about-quote">
           <em>Pahami konsepnya, pecahkan tantangannya!</em>
+        </div>
+
+        <div class="about-section about-danger">
+          <h3 class="about-section-title">Pengaturan Data</h3>
+          <p>Progres tersimpan otomatis di perangkat ini (tanpa internet). Ingin mengulang dari awal?</p>
+          <button id="btn-reset-progress" class="btn btn-sm btn-danger-outline">🧹 Reset Semua Progres</button>
         </div>
       </div>
     </section>
@@ -304,6 +315,15 @@
       </div>
     </section>
 
+    <!-- 10b. Layar Koleksi Lencana -->
+    <section id="screen-badges" class="screen">
+      <div class="badges-header">
+        <h2 class="badges-title">🏅 Koleksi Lencana Arsitek</h2>
+        <p class="badges-sub" id="badge-summary">0 lencana terkumpul</p>
+      </div>
+      <div class="badge-grid" id="badge-grid"></div>
+    </section>
+
     <!-- 11. Layar Tantangan Kilat (Time-Attack 60 Detik) -->
     <section id="screen-speed" class="screen">
       <!-- State 1: Start Screen -->
@@ -337,8 +357,10 @@
             lalu <strong>waktu tercepat</strong>!</div>
           <div class="tip-item">⚡ <strong>20 Soal Pokok + 5 Bonus</strong>: Selesaikan hingga soal ke-25 sebelum 60
             detik untuk memecahkan rekor waktu tercepat!</div>
-          <div class="tip-item">🔥 <strong>Combo Streak</strong>: Jawab benar berturut-turut untuk menjaga ritme
-            konsentrasi!</div>
+          <div class="tip-item">🔥 <strong>Combo Streak</strong>: Mulai combo x3, setiap jawaban benar memberi
+            <strong>+1 detik</strong> bonus!</div>
+          <div class="tip-item">⚠️ <strong>Hati-hati</strong>: Jawaban salah mengurangi waktu <strong>−3 detik</strong>
+            dan mereset combo. Urutan soal diacak setiap permainan!</div>
         </div>
 
         <button id="btn-speed-start" class="btn btn-accent btn-pulse" style="width:100%;margin-top:16px;">Mulai Ujian
@@ -419,10 +441,10 @@
   </div>
 
   <!-- Script Modules -->
-  <script src="js/audio.js"></script>
-  <script src="js/levels.js"></script>
-  <script src="js/engine.js"></script>
-  <script src="js/main.js"></script>
+  <script src="js/audio.js?v=3"></script>
+  <script src="js/levels.js?v=3"></script>
+  <script src="js/engine.js?v=3"></script>
+  <script src="js/main.js?v=3"></script>
 </body>
 
 </html>

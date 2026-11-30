@@ -38,7 +38,7 @@ Jika ingin menjalankan melalui local development server:
 
 ## 🎯 Konsep & Nilai Edukasi
 
-Pemain berperan sebagai **Arsitek Muda Adi** yang bertugas merehabilitasi bangunan tradisional khas Aceh (*Rumoh Panggung*, atap pelana/trapesium, tangga pasak, dan perahu layar). Pemain menerapkan rumus-rumus geometri secara kontekstual untuk memastikan konstruksi kokoh dan akurat.
+Pemain berperan sebagai **Arsitek Cilik Acil** yang bertugas merehabilitasi bangunan tradisional khas Aceh (*Rumoh Panggung*, atap pelana/trapesium, tangga pasak, dan perahu layar). Pemain menerapkan rumus-rumus geometri secara kontekstual untuk memastikan konstruksi kokoh dan akurat.
 
 ### Struktur 5 Dunia & 25 Level
 1. **Dunia 1: "Fondasi" (Level 1-1 s.d. 1-5)**
@@ -61,7 +61,7 @@ Pemain berperan sebagai **Arsitek Muda Adi** yang bertugas merehabilitasi bangun
 
 ## ✨ Fitur Unggulan
 
-- **Mode Petualangan Utama (5 Dunia & 25 Level Bertingkat)**: Menjelajahi tantangan terstruktur dengan storyline inspiratif Arsitek Adi.
+- **Mode Petualangan Utama (5 Dunia & 25 Level Bertingkat)**: Menjelajahi tantangan terstruktur dengan storyline inspiratif Arsitek Acil.
 - **🔬 Studio Laboratorium Geometri (*Interactive Sandbox*)**: Mode manipulasi bebas di mana siswa dapat mengubah ukuran sisi segitiga siku-siku sembarang secara real-time dan menyaksikan pembuktian visual dinamis Teorema Pythagoras ($a^2 + b^2 = c^2$) serta eksplorasi bangun datar tanpa batas waktu.
 - **⚡ Ujian Kilat: Tripel Pythagoras (*Time-Attack 60 Detik*)**: Mode latihan kelancaran numerasi dengan timer, sistem skor kombo beruntun (*streak combo*), dan pencatatan rekor tertinggi.
 - **🗣️ Narasi Suara Aksesibel (*Web Speech API*)**: Tombol pembaca suara otomatis dalam Bahasa Indonesia untuk membantu siswa dengan gaya belajar auditori memahami soal secara mandiri (100% offline & zero-dependency).
@@ -77,6 +77,17 @@ Pemain berperan sebagai **Arsitek Muda Adi** yang bertugas merehabilitasi bangun
 - **Penyimpanan Progres Lokal (`localStorage`)**: Progres level, bintang, skor tantangan kilat, dan pengaturan tersimpan aman di browser siswa.
 
 ---
+
+### 🆕 Pembaruan v2 (Mekanisme & UI/UX)
+- **Sistem Peringkat Arsitek**: Murid Magang → Asisten → Arsitek Muda → Arsitek Mahir → Master Arsitek, naik berdasarkan total bintang (dengan bilah progres di menu).
+- **13 Lencana (Achievements)**: mis. *Presisi Sempurna*, *Penakluk Boss*, *Tanpa Goresan*, *Combo Membara*, *Peneliti Tripel* — lengkap dengan notifikasi dan layar Koleksi Lencana.
+- **Opsi jawaban diacak** pada soal pilihan ganda, penalaran, dan refleksi (jawaban benar tidak lagi selalu di posisi yang sama).
+- **Ujian Kilat lebih menantang**: urutan soal diacak per tingkat, jawaban salah −3 detik, combo x3+ memberi bonus +1 detik, waktu tempuh diukur akurat.
+- **Kartu level informatif**: judul misi, jenis tantangan (Geser/Hitung/Pilih/Puzzle/Susun/Boss), tanda selesai; kartu dunia menampilkan bintang per dunia.
+- **Layar hasil lebih kaya**: ringkasan percobaan & bantuan, info rekor bintang baru, tips meraih 3 bintang.
+- **Puzzle Pythagoras mode ketuk** (ketuk kotak luas → ketuk sisi) selain seret-lepas, lebih nyaman di HP.
+- **Ramah perangkat**: tombol Back HP kembali satu layar, getar (haptic) saat salah/benar, navigasi keyboard (Enter/Esc), dukungan *reduced motion*.
+- **Reset progres** dari layar Tentang Game.
 
 ## 📁 Struktur Berkas
 

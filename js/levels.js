@@ -203,7 +203,7 @@ const GAME_DATA = (() => {
           type: 'input',
           question: 'Sebuah taman berbentuk persegi dengan keliling <b>48 m</b>. Berapa luas taman itu?',
           shape: 'square',
-          shapeParams: { side: 12, labels: { k: 'K = 48 m' } },
+          shapeParams: { side: 12, labels: { s: 's = ?', k: 'K = 48 m' } },
           answer: 144,
           unit: 'm²',
           hints: [
@@ -729,7 +729,7 @@ const GAME_DATA = (() => {
       learningGoal: 'Menghitung keliling lingkaran',
       question: 'Kolam air mancur di taman depan gedung berbentuk lingkaran dengan jari-jari <b>7 m</b>. Berapa keliling kolam tersebut? (Gunakan π = 22/7)',
       shape: 'circle',
-      shapeParams: { r: 7, labels: { r: '7 m' } },
+      shapeParams: { r: 7, labels: { r: 'r = 7 m' } },
       answer: 44,
       unit: 'm',
       hints: [
@@ -888,7 +888,7 @@ const GAME_DATA = (() => {
           type: 'mcq',
           question: 'Luas sebuah lingkaran adalah <b>616 cm²</b>. Berapakah jari-jarinya? (π = 22/7)',
           shape: 'circle',
-          shapeParams: { r: 14, labels: { r: '?' } },
+          shapeParams: { r: 14, labels: { r: 'r = ?' } },
           options: [
             { text: '7 cm', value: 7 },
             { text: '14 cm', value: 14 },
@@ -912,7 +912,8 @@ const GAME_DATA = (() => {
         {
           type: 'input',
           question: 'Sebuah pelataran gedung berbentuk persegi dengan sisi <b>14 m</b> memiliki kolam lingkaran di tengahnya dengan jari-jari <b>7 m</b>. Berapa luas pelataran yang tersisa (bukan kolam)? (π = 22/7)',
-          shape: 'none',
+          shape: 'composite_sq_circle',
+          shapeParams: { side: 14, r: 7 },
           answer: 42,
           unit: 'm²',
           hints: [
@@ -1092,7 +1093,7 @@ const GAME_DATA = (() => {
           type: 'input',
           question: 'Sebuah bak penampungan air bersih rumah berbentuk kubus memiliki volume <b>125 liter</b> (125 dm³). Berapa panjang rusuk sisi dalam bak air tersebut?',
           shape: 'cube',
-          shapeParams: { s: 5, labels: { v: 'V = 125' } },
+          shapeParams: { s: 5, labels: { s: 's = ?', v: 'V = 125 dm³' } },
           answer: 5,
           unit: 'dm',
           hints: [
