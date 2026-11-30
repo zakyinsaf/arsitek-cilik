@@ -7,12 +7,13 @@
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="description"
     content="Arsitek Cilik: Misi Pythagoras - Game edukasi matematika geometri dan Teorema Pythagoras bertema arsitektur bangunan untuk siswa SMP (DMGC 2026 FKIP USK).">
-  <meta name="theme-color" content="#1B6B4A">
+  <meta name="theme-color" content="#F4F6F2">
   <title>Arsitek Cilik: Misi Pythagoras — Game Matematika SMP (DMGC 2026)</title>
-  <link rel="stylesheet" href="css/style.css?v=3">
+  <link rel="stylesheet" href="css/style.css?v=7">
+  <link rel="stylesheet" href="css/modern.css?v=7">
 </head>
 
-<body>
+<body data-screen="splash">
   <!-- Canvas Confetti Efek Partikel -->
   <canvas id="confetti-canvas"></canvas>
 
@@ -41,32 +42,50 @@
 
     <!-- 2. Layar Menu Utama -->
     <section id="screen-menu" class="screen">
-      <div class="menu-hero">
-        <div class="mascot-speech-bubble" id="menu-mascot-speech">
-          Halo! Aku <b>Acil si Arsitek Cilik</b> 👷‍♂️📐<br>
-          Ayo jelajahi 5 dunia & taklukkan 25 tantangan geometri!
+      <div class="home-hero">
+        <div class="home-hero-text">
+          <div class="home-greet" id="home-greet">Selamat datang, Arsitek!</div>
+          <h1 class="home-title">Arsitek Cilik <span>Misi Pythagoras</span></h1>
+          <div class="mascot-speech-bubble" id="menu-mascot-speech">
+            Halo! Aku <b>Acil si Arsitek Cilik</b> 👷‍♂️📐<br>
+            Ayo jelajahi 5 dunia & taklukkan 25 tantangan geometri!
+          </div>
         </div>
         <div id="menu-mascot" class="menu-mascot" title="Ketuk aku untuk mengobrol!"></div>
       </div>
-      <h1 class="menu-title">Arsitek Cilik<br><span style="color:var(--c-secondary)">Misi Pythagoras</span></h1>
-      <div class="menu-stats-pill">
-        <span>⭐ <strong id="menu-stars-count">0</strong>/75 Bintang</span>
-        <span class="pill-divider">•</span>
-        <span>🏆 <strong id="menu-level-count">0</strong>/25 Misi Selesai</span>
+
+      <div class="home-stats">
+        <div class="home-stat"><span class="home-stat-ico">⭐</span><b id="menu-stars-count">0</b><small>/75 bintang</small></div>
+        <div class="home-stat"><span class="home-stat-ico">🏆</span><b id="menu-level-count">0</b><small>/25 misi</small></div>
       </div>
       <div class="rank-card" id="menu-rank-card" aria-live="polite"></div>
-      <div class="menu-buttons">
-        <button id="btn-play" class="btn btn-primary btn-pulse">🎮 Mulai Petualangan (25 Misi)</button>
-        <div class="menu-action-row">
-          <button id="btn-lab" class="btn btn-secondary">🔬 Lab Geometri</button>
-          <button id="btn-speed" class="btn btn-accent">⚡ Ujian Kilat</button>
-        </div>
-        <div class="menu-action-row">
-          <button id="btn-formula" class="btn btn-outline">📐 Pelajari Rumus</button>
-          <button id="btn-badges" class="btn btn-outline">🏅 Lencana <span class="btn-count" id="menu-badge-count">0/13</span></button>
-        </div>
-        <button id="btn-about" class="btn btn-subtle">ℹ️ Tentang Game</button>
+
+      <button id="btn-play" class="play-card">
+        <span class="play-card-ico">🗺️</span>
+        <span class="play-card-body">
+          <span class="play-card-title" id="play-card-title">Mulai Petualangan</span>
+          <span class="play-card-sub" id="play-card-sub">5 dunia • 25 misi geometri</span>
+          <span class="play-card-bar"><span id="play-card-fill"></span></span>
+        </span>
+        <span class="play-card-go">▶</span>
+      </button>
+
+      <div class="home-section-title">Mode Lainnya</div>
+      <div class="tile-grid">
+        <button id="btn-speed" class="tile tile-red">
+          <span class="tile-ico">⚡</span><span class="tile-title">Ujian Kilat</span><span class="tile-sub">60 detik, 25 soal</span>
+        </button>
+        <button id="btn-lab" class="tile tile-amber">
+          <span class="tile-ico">🔬</span><span class="tile-title">Lab Geometri</span><span class="tile-sub">Eksplorasi bebas</span>
+        </button>
+        <button id="btn-formula" class="tile tile-blue">
+          <span class="tile-ico">📐</span><span class="tile-title">Buku Rumus</span><span class="tile-sub">Ringkasan materi</span>
+        </button>
+        <button id="btn-badges" class="tile tile-purple">
+          <span class="tile-ico">🏅</span><span class="tile-title">Lencana</span><span class="tile-sub"><span id="menu-badge-count">0/13</span> terkumpul</span>
+        </button>
       </div>
+      <button id="btn-about" class="link-btn">ℹ️ Tentang Game & Pengaturan</button>
     </section>
 
     <!-- 3. Layar Pilih Dunia (Dashboard Petualangan) -->
@@ -438,13 +457,22 @@
         </div>
       </div>
     </section>
+
+    <!-- Navigasi Bawah -->
+    <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Navigasi utama">
+      <button class="nav-item" data-nav="menu"><span class="nav-ico">🏠</span><span>Beranda</span></button>
+      <button class="nav-item" data-nav="world"><span class="nav-ico">🗺️</span><span>Misi</span></button>
+      <button class="nav-item" data-nav="speed"><span class="nav-ico">⚡</span><span>Kilat</span></button>
+      <button class="nav-item" data-nav="lab"><span class="nav-ico">🔬</span><span>Lab</span></button>
+      <button class="nav-item" data-nav="badges"><span class="nav-ico">🏅</span><span>Lencana</span></button>
+    </nav>
   </div>
 
   <!-- Script Modules -->
-  <script src="js/audio.js?v=3"></script>
-  <script src="js/levels.js?v=3"></script>
-  <script src="js/engine.js?v=3"></script>
-  <script src="js/main.js?v=3"></script>
+  <script src="js/audio.js?v=7"></script>
+  <script src="js/levels.js?v=7"></script>
+  <script src="js/engine.js?v=7"></script>
+  <script src="js/main.js?v=7"></script>
 </body>
 
 </html>

@@ -776,155 +776,165 @@ const GameEngine = (() => {
 
   /* --- Mascot SVG (Arsitek Acil) --- */
   let mascotUid = 0;
+  /**
+   * Maskot "Acil si Arsitek Cilik" — gaya chibi bergaris tepi.
+   * Ekspresi: normal | happy | excited | sad
+   */
   function getMascotSVG(expression = 'normal', size = 100) {
     const h = Math.round(size * 1.15);
-    const uid = `${expression}-${++mascotUid}`;
-    let eyesSvg = '';
-    let mouthSvg = '';
+    const u = `${expression}-${++mascotUid}`;
+    const OL = '#24303A';              // warna garis tepi
+    const SKIN = '#FFD8B5';
+    const waving = expression === 'happy' || expression === 'excited';
+
+    let eyes = '';
+    let mouth = '';
+    let brows = `
+      <path d="M41,44 Q47,40.5 52,43" stroke="#6B3E1E" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+      <path d="M68,43 Q73,40.5 79,44" stroke="#6B3E1E" stroke-width="2.4" stroke-linecap="round" fill="none"/>`;
+    let extra = '';
 
     if (expression === 'happy') {
-      eyesSvg = `
-        <path d="M43,48 Q49,41 55,48" stroke="#1C2833" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-        <path d="M65,48 Q71,41 77,48" stroke="#1C2833" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-      `;
-      mouthSvg = `
-        <path d="M52,57 Q60,68 68,57 Z" fill="#E74C3C"/>
-        <path d="M55,62 Q60,66 65,62" fill="#FF8EA3"/>
-      `;
+      eyes = `
+        <path d="M41,53 Q47,46 53,53" stroke="${OL}" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+        <path d="M67,53 Q73,46 79,53" stroke="${OL}" stroke-width="3.2" stroke-linecap="round" fill="none"/>`;
+      mouth = `
+        <path d="M51,62 Q60,74 69,62 Z" fill="#B3261E" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M55,67.5 Q60,71.5 65,67.5 Q60,65.5 55,67.5 Z" fill="#FF8A80"/>`;
     } else if (expression === 'excited') {
-      eyesSvg = `
-        <ellipse cx="49" cy="48" rx="5.5" ry="6.5" fill="#1C2833"/>
-        <polygon points="49,43 51,46.5 55,46.5 52,49 53,52.5 49,50.5 45,52.5 46,49 43,46.5 47,46.5" fill="#F1C40F"/>
-        <ellipse cx="71" cy="48" rx="5.5" ry="6.5" fill="#1C2833"/>
-        <polygon points="71,43 73,46.5 77,46.5 74,49 75,52.5 71,50.5 67,52.5 68,49 65,46.5 69,46.5" fill="#F1C40F"/>
-      `;
-      mouthSvg = `
-        <path d="M51,56 Q60,69 69,56 Z" fill="#E74C3C"/>
-        <path d="M54,62 Q60,67 66,62" fill="#FFA07A"/>
-      `;
+      const star = (cx, cy) => `<path d="M${cx},${cy - 7} L${cx + 2.2},${cy - 2.2} L${cx + 7},${cy} L${cx + 2.2},${cy + 2.2} L${cx},${cy + 7} L${cx - 2.2},${cy + 2.2} L${cx - 7},${cy} L${cx - 2.2},${cy - 2.2} Z" fill="#FFC83D" stroke="${OL}" stroke-width="1.6" stroke-linejoin="round"/>`;
+      eyes = star(47, 51) + star(73, 51);
+      mouth = `
+        <path d="M49,61 Q60,77 71,61 Z" fill="#B3261E" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M53.5,67 Q60,73 66.5,67 Q60,64.5 53.5,67 Z" fill="#FF8A80"/>
+        <path d="M52,61.5 L68,61.5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>`;
+      brows = `
+        <path d="M40,41 Q46,36.5 52,39.5" stroke="#6B3E1E" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+        <path d="M68,39.5 Q74,36.5 80,41" stroke="#6B3E1E" stroke-width="2.4" stroke-linecap="round" fill="none"/>`;
+      extra = `
+        <g class="mascot-sparkle" fill="#FFC83D" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round">
+          <path d="M104,22 l2,5 5,2 -5,2 -2,5 -2,-5 -5,-2 5,-2 Z"/>
+          <path d="M14,30 l1.4,3.6 3.6,1.4 -3.6,1.4 -1.4,3.6 -1.4,-3.6 -3.6,-1.4 3.6,-1.4 Z"/>
+        </g>`;
     } else if (expression === 'sad') {
-      eyesSvg = `
-        <circle cx="49" cy="48" r="4" fill="#1C2833"/>
-        <circle cx="71" cy="48" r="4" fill="#1C2833"/>
-        <path d="M41,54 Q44,57 44,60 Q41,57 41,54 Z" fill="#3498DB" opacity="0.8"/>
-      `;
-      mouthSvg = `
-        <path d="M53,63 Q60,57 67,63" stroke="#1C2833" stroke-width="2.2" stroke-linecap="round" fill="none"/>
-      `;
+      eyes = `
+        <ellipse cx="47" cy="52" rx="4.6" ry="5.4" fill="${OL}"/>
+        <ellipse cx="73" cy="52" rx="4.6" ry="5.4" fill="${OL}"/>
+        <circle cx="45.6" cy="50.2" r="1.7" fill="#FFFFFF"/>
+        <circle cx="71.6" cy="50.2" r="1.7" fill="#FFFFFF"/>
+        <path d="M40.5,58 Q38.5,63 40.5,65.5 Q43,63 40.5,58 Z" fill="#6EC1FF" stroke="${OL}" stroke-width="1.2"/>`;
+      brows = `
+        <path d="M41,43 Q47,44 52,40" stroke="#6B3E1E" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+        <path d="M68,40 Q73,44 79,43" stroke="#6B3E1E" stroke-width="2.4" stroke-linecap="round" fill="none"/>`;
+      mouth = `<path d="M53,68 Q60,62 67,68" stroke="${OL}" stroke-width="2.6" stroke-linecap="round" fill="none"/>`;
     } else {
-      // Normal / cheerful
-      eyesSvg = `
-        <ellipse cx="49" cy="48" rx="5" ry="6" fill="#1C2833" class="mascot-eyes"/>
-        <circle cx="47.5" cy="45.5" r="2" fill="#FFFFFF"/>
-        <circle cx="51" cy="49.5" r="1.1" fill="#FFFFFF"/>
-        <ellipse cx="71" cy="48" rx="5" ry="6" fill="#1C2833" class="mascot-eyes"/>
-        <circle cx="69.5" cy="45.5" r="2" fill="#FFFFFF"/>
-        <circle cx="73" cy="49.5" r="1.1" fill="#FFFFFF"/>
-      `;
-      mouthSvg = `
-        <path d="M54,58 Q60,65 66,58" stroke="#1C2833" stroke-width="2.2" stroke-linecap="round" fill="none"/>
-      `;
+      eyes = `
+        <g class="mascot-eyes">
+          <ellipse cx="47" cy="51" rx="5.4" ry="6.6" fill="${OL}"/>
+          <ellipse cx="73" cy="51" rx="5.4" ry="6.6" fill="${OL}"/>
+          <circle cx="45.2" cy="48.4" r="2.3" fill="#FFFFFF"/>
+          <circle cx="71.2" cy="48.4" r="2.3" fill="#FFFFFF"/>
+          <circle cx="49" cy="53.6" r="1.1" fill="#FFFFFF"/>
+          <circle cx="75" cy="53.6" r="1.1" fill="#FFFFFF"/>
+        </g>`;
+      mouth = `
+        <path d="M53,63 Q60,70 67,63" stroke="${OL}" stroke-width="2.6" stroke-linecap="round" fill="none"/>`;
     }
 
-    const svg = `<svg viewBox="0 0 120 132" width="${size}" height="${h}" style="width:100%;height:100%;display:block;" xmlns="${SVG_NS}" class="mascot-character-svg">
+    // Lengan kiri (sisi kiri layar): melambai saat senang, memegang penggaris segitiga saat normal
+    const leftArm = waving
+      ? `<g class="mascot-wave" style="transform-origin:41px 86px">
+          <path d="M41,86 Q31,78 27,66" stroke="${OL}" stroke-width="10.5" stroke-linecap="round" fill="none"/>
+          <path d="M41,86 Q31,78 27,66" stroke="#12805A" stroke-width="7" stroke-linecap="round" fill="none"/>
+          <circle cx="26.5" cy="62.5" r="6.2" fill="${SKIN}" stroke="${OL}" stroke-width="1.8"/>
+        </g>`
+      : `<g>
+          <polygon points="14,112 34,112 34,86" fill="#FFC83D" stroke="${OL}" stroke-width="1.8" stroke-linejoin="round"/>
+          <polygon points="21,108 30,108 30,96" fill="#FFF3C4" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/>
+          <path d="M41,86 Q34,94 32,102" stroke="${OL}" stroke-width="10.5" stroke-linecap="round" fill="none"/>
+          <path d="M41,86 Q34,94 32,102" stroke="#12805A" stroke-width="7" stroke-linecap="round" fill="none"/>
+          <circle cx="31.5" cy="104" r="6" fill="${SKIN}" stroke="${OL}" stroke-width="1.8"/>
+        </g>`;
+
+    const svg = `<svg viewBox="0 0 120 132" width="${size}" height="${h}" style="width:100%;height:100%;display:block;overflow:visible" xmlns="${SVG_NS}" class="mascot-character-svg mascot-${expression}" role="img" aria-label="Acil si Arsitek Cilik">
       <defs>
-        <linearGradient id="m-helm-${uid}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#FFDD44"/>
-          <stop offset="100%" stop-color="#F39C12"/>
+        <linearGradient id="hm-${u}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#FFE066"/>
+          <stop offset="100%" stop-color="#FFB020"/>
         </linearGradient>
-        <linearGradient id="m-vest-${uid}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#1B6B4A"/>
-          <stop offset="100%" stop-color="#0E4A31"/>
+        <linearGradient id="vs-${u}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#19A774"/>
+          <stop offset="100%" stop-color="#0D6E4C"/>
         </linearGradient>
-        <linearGradient id="m-ruler-${uid}" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#F5D061"/>
-          <stop offset="100%" stop-color="#D49A24"/>
+        <linearGradient id="bp-${u}" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#5BB4FF"/>
+          <stop offset="100%" stop-color="#2D7FD3"/>
         </linearGradient>
-        <linearGradient id="m-bp-${uid}" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stop-color="#3498DB"/>
-          <stop offset="100%" stop-color="#1B4F72"/>
-        </linearGradient>
+        <radialGradient id="fc-${u}" cx="0.4" cy="0.35" r="0.75">
+          <stop offset="0%" stop-color="#FFE6CF"/>
+          <stop offset="100%" stop-color="${SKIN}"/>
+        </radialGradient>
       </defs>
 
-      <!-- Shadow -->
-      <ellipse cx="60" cy="126" rx="30" ry="5" fill="rgba(0,0,0,0.15)"/>
+      <ellipse cx="60" cy="127" rx="28" ry="4.5" fill="rgba(0,0,0,0.14)"/>
 
-      <!-- Legs & Pants -->
-      <rect x="45" y="98" width="13" height="24" rx="4" fill="#2C3E50"/>
-      <rect x="62" y="98" width="13" height="24" rx="4" fill="#2C3E50"/>
-      <!-- Shoes -->
-      <ellipse cx="50" cy="122" rx="9" ry="4.5" fill="#D35400"/>
-      <ellipse cx="70" cy="122" rx="9" ry="4.5" fill="#D35400"/>
+      <!-- Kaki & sepatu -->
+      <rect x="47" y="104" width="11" height="17" rx="4" fill="#33415C" stroke="${OL}" stroke-width="1.8"/>
+      <rect x="62" y="104" width="11" height="17" rx="4" fill="#33415C" stroke="${OL}" stroke-width="1.8"/>
+      <path d="M43,124 Q43,117 52,117 Q59,117 59,124 Z" fill="#E8612C" stroke="${OL}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M61,124 Q61,117 68,117 Q77,117 77,124 Z" fill="#E8612C" stroke="${OL}" stroke-width="1.8" stroke-linejoin="round"/>
 
-      <!-- Body / Torso (Rompi Arsitek) -->
-      <rect x="40" y="68" width="40" height="34" rx="8" fill="url(#m-vest-${uid})"/>
-      <!-- Safety reflective stripes -->
-      <rect x="40" y="78" width="40" height="5" fill="#F1C40F" opacity="0.95"/>
-      <rect x="40" y="90" width="40" height="5" fill="#F1C40F" opacity="0.95"/>
-      <!-- Collar & tie -->
-      <polygon points="53,68 60,76 67,68" fill="#FFFFFF"/>
-      <polygon points="58,68 60,73 62,68" fill="#E74C3C"/>
+      ${leftArm}
 
-      <!-- Props: Ruler Pythagoras (Right hand side of viewer) -->
-      <g class="mascot-prop-ruler">
-        <polygon points="12,104 32,104 32,64" fill="url(#m-ruler-${uid})" stroke="#A06914" stroke-width="1.5"/>
-        <polygon points="18,100 28,100 28,80" fill="#FFFFFF" opacity="0.6"/>
-        <polyline points="28,94 24,94 24,100" fill="none" stroke="#A06914" stroke-width="1.2"/>
-        <!-- Arm & Hand -->
-        <rect x="25" y="72" width="16" height="10" rx="5" fill="url(#m-vest-${uid})" transform="rotate(20 25 72)"/>
-        <circle cx="31" cy="86" r="6" fill="#FFE0BD"/>
+      <!-- Badan: kaos + rompi proyek -->
+      <rect x="38" y="78" width="44" height="31" rx="13" fill="#F4F7FB" stroke="${OL}" stroke-width="2"/>
+      <path d="M40,90 Q40,79 50,79 L54,79 L60,92 L66,79 L70,79 Q80,79 80,90 L80,100 Q80,108 72,108 L48,108 Q40,108 40,100 Z" fill="url(#vs-${u})" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M42,96 L78,96" stroke="#FFD43B" stroke-width="4"/>
+      <path d="M42,96 L78,96" stroke="#FFF6C9" stroke-width="1.2" opacity="0.8"/>
+      <circle cx="70" cy="88" r="3.4" fill="#FFFFFF" stroke="${OL}" stroke-width="1.2"/>
+      <path d="M68.6,88 l1,1 2,-2" stroke="#0F7A55" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+
+      <!-- Lengan kanan memegang gulungan blueprint -->
+      <g>
+        <g transform="rotate(-24 96 96)">
+          <rect x="89" y="78" width="14" height="38" rx="6" fill="url(#bp-${u})" stroke="${OL}" stroke-width="1.8"/>
+          <ellipse cx="96" cy="78.5" rx="7" ry="3" fill="#BFE3FF" stroke="${OL}" stroke-width="1.4"/>
+          <rect x="89" y="93" width="14" height="4" fill="#FFD43B" stroke="${OL}" stroke-width="1"/>
+        </g>
+        <path d="M79,86 Q86,93 89,100" stroke="${OL}" stroke-width="10.5" stroke-linecap="round" fill="none"/>
+        <path d="M79,86 Q86,93 89,100" stroke="#12805A" stroke-width="7" stroke-linecap="round" fill="none"/>
+        <circle cx="90" cy="101.5" r="6" fill="${SKIN}" stroke="${OL}" stroke-width="1.8"/>
       </g>
 
-      <!-- Props: Rolled Blueprint (Left hand side of viewer) -->
-      <g class="mascot-prop-blueprint">
-        <rect x="88" y="70" width="13" height="36" rx="4" fill="url(#m-bp-${uid})" stroke="#1A5276" stroke-width="1.2" transform="rotate(-18 94 88)"/>
-        <rect x="86" y="86" width="17" height="5" fill="#F1C40F" transform="rotate(-18 94 88)"/>
-        <!-- Arm & Hand -->
-        <rect x="79" y="72" width="16" height="10" rx="5" fill="url(#m-vest-${uid})" transform="rotate(-20 79 72)"/>
-        <circle cx="89" cy="86" r="6" fill="#FFE0BD"/>
+      <!-- Kepala -->
+      <g class="mascot-head">
+        <circle cx="29.5" cy="54" r="5.5" fill="${SKIN}" stroke="${OL}" stroke-width="1.8"/>
+        <circle cx="90.5" cy="54" r="5.5" fill="${SKIN}" stroke="${OL}" stroke-width="1.8"/>
+        <ellipse cx="60" cy="52" rx="30" ry="27" fill="url(#fc-${u})" stroke="${OL}" stroke-width="2"/>
+        <!-- Rambut poni -->
+        <path d="M33,42 Q38,33 48,36 Q50,30 58,34 Q63,29 70,34 Q78,31 82,37 Q86,38 87,43 Q76,38 70,40 Q62,36 56,40 Q47,37 42,42 Q37,40 33,42 Z" fill="#5A3417" stroke="${OL}" stroke-width="1.6" stroke-linejoin="round"/>
+        ${brows}
+        ${eyes}
+        <ellipse cx="38.5" cy="61" rx="5.5" ry="3.4" fill="#FF8FA3" opacity="0.55"/>
+        <ellipse cx="81.5" cy="61" rx="5.5" ry="3.4" fill="#FF8FA3" opacity="0.55"/>
+        ${mouth}
+
+        <!-- Helm proyek -->
+        <path d="M28,36 C28,10 92,10 92,36 Z" fill="url(#hm-${u})" stroke="${OL}" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M37,24 Q46,14 58,13" stroke="#FFF6C9" stroke-width="3.2" stroke-linecap="round" fill="none" opacity="0.85"/>
+        <path d="M56,13.5 L56,35 M64,13.5 L64,35" stroke="#E89A10" stroke-width="2"/>
+        <rect x="21" y="33" width="78" height="8" rx="4" fill="#FFB020" stroke="${OL}" stroke-width="2"/>
+        <circle cx="60" cy="25" r="6" fill="#FFFFFF" stroke="${OL}" stroke-width="1.5"/>
+        <path d="M56.5,28 L60,21.5 L63.5,28 Z" fill="#0F7A55"/>
+
+        <!-- Pensil di telinga -->
+        <g transform="rotate(28 94 40)">
+          <rect x="91.5" y="34" width="5.5" height="20" rx="1.2" fill="#EF5B4C" stroke="${OL}" stroke-width="1.4"/>
+          <path d="M91.5,54 L94.25,60 L97,54 Z" fill="#FFE0B5" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/>
+          <path d="M93.4,58 L94.25,60 L95.1,58 Z" fill="${OL}"/>
+        </g>
       </g>
-
-      <!-- Neck -->
-      <rect x="54" y="64" width="12" height="8" fill="#FAD7A0"/>
-
-      <!-- Face -->
-      <ellipse cx="60" cy="50" rx="26" ry="22" fill="#FFE0BD"/>
-      <!-- Ears -->
-      <circle cx="34" cy="50" r="5" fill="#FAD7A0"/>
-      <circle cx="86" cy="50" r="5" fill="#FAD7A0"/>
-      <!-- Hair sideburns -->
-      <path d="M35,38 Q42,46 45,36" fill="#4A2E12"/>
-      <path d="M85,38 Q78,46 75,36" fill="#4A2E12"/>
-
-      <!-- Eyebrows -->
-      <path d="M44,40 Q49,37 54,40" stroke="#4A2E12" stroke-width="1.8" stroke-linecap="round" fill="none"/>
-      <path d="M66,40 Q71,37 76,40" stroke="#4A2E12" stroke-width="1.8" stroke-linecap="round" fill="none"/>
-
-      <!-- Eyes & Mouth -->
-      ${eyesSvg}
-      ${mouthSvg}
-
-      <!-- Blush -->
-      <ellipse cx="43" cy="56" rx="5.5" ry="3.5" fill="#FF8EA3" opacity="0.6"/>
-      <ellipse cx="77" cy="56" rx="5.5" ry="3.5" fill="#FF8EA3" opacity="0.6"/>
-
-      <!-- Helmet (Arsitek Acil) -->
-      <!-- Dome -->
-      <path d="M30,34 C30,13 90,13 90,34 Z" fill="url(#m-helm-${uid})"/>
-      <!-- Helmet rim -->
-      <ellipse cx="60" cy="34" rx="35" ry="6.5" fill="#E67E22"/>
-      <!-- Helmet top rib -->
-      <path d="M57,15 C57,15 60,13 63,15 L62,34 L58,34 Z" fill="#F39C12"/>
-      <!-- Emblem on helmet: triangle badge -->
-      <polygon points="60,20 55,28 65,28" fill="#FFFFFF" stroke="#D35400" stroke-width="0.8"/>
-      <polygon points="60,22 57,27 63,27" fill="#E67E22"/>
-
-      <!-- Architect pencil behind ear -->
-      <g transform="rotate(25 87 20)">
-        <rect x="85" y="14" width="5.5" height="22" rx="1.5" fill="#E74C3C"/>
-        <polygon points="85,36 87.75,42 90.5,36" fill="#FFE0BD"/>
-        <polygon points="86.5,39.5 87.75,42 89,39.5" fill="#1C2833"/>
-      </g>
+      ${extra}
     </svg>`;
     return svg;
   }

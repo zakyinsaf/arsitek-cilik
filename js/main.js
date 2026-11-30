@@ -315,6 +315,7 @@
   /* --- Screen Router --- */
   function showScreen(name, options = {}) {
     SpeechHelper.stop();
+    document.body.classList.remove('speed-playing');
     closeAllOverlays();
     // Simpan satu entri riwayat agar tombol Back HP kembali ke layar sebelumnya, bukan keluar aplikasi
     if (name !== 'splash' && !historyArmed) {
@@ -341,6 +342,8 @@
       target.style.animation = '';
     }
     currentScreen = name;
+    document.body.dataset.screen = name;
+    updateBottomNav(name);
 
     // Header adjustments
     const showBack = !['splash', 'menu'].includes(name);
@@ -348,7 +351,7 @@
 
     // Update header title
     const titles = {
-      splash: '', menu: 'Menu Utama', world: 'Pilih Dunia', level: 'Pilih Level',
+      splash: '', menu: 'Beranda', world: 'Pilih Dunia', level: 'Pilih Level',
       story: 'Cerita', challenge: '', result: 'Hasil', formula: 'Pelajari Rumus', about: 'Tentang',
       lab: 'Studio Lab Geometri', speed: 'Ujian Kilat Pythagoras', badges: 'Koleksi Lencana'
     };
@@ -377,6 +380,22 @@
     if (target) target.scrollTop = 0;
   }
   let historyArmed = false;
+
+  /* --- Navigasi Bawah --- */
+  const NAV_SCREENS = ['menu', 'world', 'level', 'speed', 'lab', 'badges', 'formula', 'about'];
+  function updateBottomNav(name) {
+    const nav = $('bottom-nav');
+    if (!nav) return;
+    const visible = NAV_SCREENS.includes(name);
+    nav.classList.toggle('hidden', !visible);
+    document.body.classList.toggle('has-bottom-nav', visible);
+    const activeKey = name === 'level' ? 'world' : name;
+    nav.querySelectorAll('.nav-item').forEach(b => {
+      const on = b.dataset.nav === activeKey;
+      b.classList.toggle('active', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+  }
 
   /* --- Layar Koleksi Lencana --- */
   function renderBadges() {
@@ -476,12 +495,32 @@
     if (badgeCount) badgeCount.textContent = `${Achievements.count()}/${Achievements.total}`;
 
     // Tombol utama: "Lanjutkan" jika sudah pernah bermain
-    const playBtn = $('btn-play');
-    if (playBtn) {
-      const done = GameEngine.getTotalCompleted();
-      playBtn.innerHTML = done > 0
-        ? (done >= 25 ? '🏆 Jelajahi Lagi Petualangan' : `🎮 Lanjutkan Petualangan (${done}/25)`)
-        : '🎮 Mulai Petualangan (25 Misi)';
+    const done = GameEngine.getTotalCompleted();
+    const titleEl = $('play-card-title');
+    const subEl = $('play-card-sub');
+    const fillEl = $('play-card-fill');
+    if (titleEl) titleEl.textContent = done === 0 ? 'Mulai Petualangan' : (done >= 25 ? 'Jelajahi Lagi' : 'Lanjutkan Petualangan');
+    if (subEl) {
+      let nextLabel = '5 dunia • 25 misi geometri';
+      if (done > 0 && done < 25) {
+        const prog = GameEngine.progress();
+        outer: for (let w = 0; w < 5; w++) {
+          for (let l = 0; l < 5; l++) {
+            if (!prog[w][l].completed) { nextLabel = `Berikutnya: ${GameEngine.getLevelData(w, l).title}`; break outer; }
+          }
+        }
+      } else if (done >= 25) {
+        nextLabel = 'Semua misi selesai — kejar ⭐⭐⭐!';
+      }
+      subEl.textContent = nextLabel;
+    }
+    if (fillEl) fillEl.style.width = `${(done / 25) * 100}%`;
+
+    const greet = $('home-greet');
+    if (greet) {
+      const h = new Date().getHours();
+      const waktu = h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam';
+      greet.textContent = `${waktu}, Arsitek! 👋`;
     }
   }
 
@@ -2952,6 +2991,7 @@
     if (startCard) startCard.classList.add('hidden');
     if (gameCard) gameCard.classList.remove('hidden');
     if (resultCard) resultCard.classList.add('hidden');
+    document.body.classList.add('speed-playing');
 
     updateSpeedStatus();
     loadSpeedQuestion(speedQuestionIndex);
@@ -3448,6 +3488,7 @@
   }
 
   function endSpeedGame(completedAll25 = false) {
+    document.body.classList.remove('speed-playing');
     if (currentScreen !== 'speed') return;
     if (speedTimerInterval) {
       clearInterval(speedTimerInterval);
@@ -3585,6 +3626,14 @@
     $('btn-speed').addEventListener('click', () => { GameAudio.click(); showScreen('speed'); });
     $('btn-formula').addEventListener('click', () => { GameAudio.click(); showScreen('formula'); });
     $('btn-about').addEventListener('click', () => { GameAudio.click(); showScreen('about'); });
+    document.querySelectorAll('#bottom-nav .nav-item').forEach(b => {
+      b.addEventListener('click', () => {
+        const target = b.dataset.nav;
+        if (target === currentScreen) return;
+        GameAudio.click();
+        showScreen(target);
+      });
+    });
     const btnBadges = $('btn-badges');
     if (btnBadges) btnBadges.addEventListener('click', () => { GameAudio.click(); showScreen('badges'); });
     const btnReset = $('btn-reset-progress');
