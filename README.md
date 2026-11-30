@@ -89,6 +89,19 @@ Pemain berperan sebagai **Arsitek Cilik Acil** yang bertugas merehabilitasi bang
 - **Ramah perangkat**: tombol Back HP kembali satu layar, getar (haptic) saat salah/benar, navigasi keyboard (Enter/Esc), dukungan *reduced motion*.
 - **Reset progres** dari layar Tentang Game.
 
+### 🆕 Pembaruan v3 (Fokus Pembelajaran)
+- **Soal acak di semua mode**: setiap misi petualangan, boss, latihan, tes, dan Ujian Kilat membuat angka soal baru setiap kali dimainkan, sehingga siswa harus menghitung ulang, bukan menghafal jawaban. Konteks soal memakai budaya lokal Aceh (Rumoh Aceh, Masjid Raya Baiturrahman, Kroeng Pade, Pantai Lampuuk, dll.).
+- **Pembahasan langkah demi langkah**: tampil setelah menjawab benar, setelah 3 kali salah (tombol *Lihat Pembahasan*), saat kalah di boss, dan di ringkasan latihan/tes.
+- **Materi Fase D lebih lengkap** (bank soal 15 topik di `js/questions.js`): hasil Pythagoras berbentuk akar, segitiga siku-siku istimewa 45° dan 30°-60°, jenis segitiga, jarak dua titik pada koordinat, π = 3,14, busur & juring, tabung–kerucut–bola, serta konversi satuan.
+- **Latihan Topik**: 5 soal acak per sesi dengan bantuan bertahap dan pembahasan langsung; tersedia *Ulas Kelemahan* (topik dengan penguasaan terendah) dan *Campuran Acak*.
+- **Tes Awal & Tes Akhir** (12 soal lintas topik) untuk mengukur peningkatan belajar, ditampilkan di **Rapor Belajar** bersama skor penguasaan per topik (Mahir / Berkembang / Perlu Latihan) dan tombol **Unduh Rapor (CSV)** untuk guru.
+- **Profil siswa**: satu perangkat bisa dipakai beberapa siswa; progres, lencana, rekor, dan rapor terpisah per profil.
+- **Pengaturan**: *Mode Bertahap* (misi terbuka berurutan) dan *Teks Besar*.
+- **Jawaban lebih fleksibel**: menerima bentuk akar (`5√2`, `5 akar 2`), pecahan (`22/7`), koma desimal, pemisah ribuan (`10.000`), dan satuan; tersedia tombol √ , / ⌫ di bawah kolom jawaban.
+- **Bacakan Soal** (text-to-speech bahasa Indonesia) di setiap soal.
+- **Buku Rumus** kini berisi alasan "mengapa", contoh soal berpembahasan, dan tombol ke Latihan/Lab.
+- **Kota Acil**: bangunan bertambah di peta setiap misi selesai (tinggi bangunan sesuai bintang).
+
 ## 📁 Struktur Berkas
 
 ```

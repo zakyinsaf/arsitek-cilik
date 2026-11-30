@@ -1155,108 +1155,395 @@ const GAME_DATA = (() => {
     }
   ];
 
-  /* --- Materi Rumus (Pelajari Rumus) --- */
+  /* --- Materi Rumus (Buku Rumus): rumus + alasan + contoh soal + tautan latihan --- */
   const formulas = [
-    {
-      title: 'Persegi',
-      items: [
-        { label: 'Luas', formula: 'L = s × s = s²' },
-        { label: 'Keliling', formula: 'K = 4 × s' }
-      ],
-      note: 's = panjang sisi'
-    },
-    {
-      title: 'Persegi Panjang',
-      items: [
-        { label: 'Luas', formula: 'L = p × l' },
-        { label: 'Keliling', formula: 'K = 2 × (p + l)' }
-      ],
-      note: 'p = panjang, l = lebar'
-    },
-    {
-      title: 'Segitiga',
-      items: [
-        { label: 'Luas', formula: 'L = ½ × a × t' }
-      ],
-      note: 'a = alas, t = tinggi'
-    },
-    {
-      title: 'Trapesium',
-      items: [
-        { label: 'Luas', formula: 'L = ½ × (a + b) × t' }
-      ],
-      note: 'a, b = sisi sejajar, t = tinggi'
-    },
-    {
-      title: 'Jajargenjang',
-      items: [
-        { label: 'Luas', formula: 'L = a × t' }
-      ],
-      note: 'a = alas, t = tinggi'
-    },
-    {
-      title: 'Belah Ketupat',
-      items: [
-        { label: 'Luas', formula: 'L = ½ × d₁ × d₂' }
-      ],
-      note: 'd₁, d₂ = panjang diagonal'
-    },
-    {
-      title: 'Layang-layang',
-      items: [
-        { label: 'Luas', formula: 'L = ½ × d₁ × d₂' }
-      ],
-      note: 'd₁, d₂ = panjang diagonal'
-    },
-    {
-      title: 'Teorema Pythagoras',
-      items: [
-        { label: 'Rumus', formula: 'a² + b² = c²' },
-        { label: 'Cari sisi miring', formula: 'c = √(a² + b²)' },
-        { label: 'Cari sisi tegak', formula: 'a = √(c² - b²)' }
-      ],
-      note: 'Berlaku untuk segitiga siku-siku. c = hipotenusa (sisi miring), a dan b = sisi siku-siku.'
-    },
-    {
-      title: 'Lingkaran',
-      items: [
-        { label: 'Keliling', formula: 'K = 2 × π × r = π × d' },
-        { label: 'Luas', formula: 'L = π × r²' }
-      ],
-      note: 'r = jari-jari, d = diameter = 2r, π ≈ 22/7 atau 3,14'
-    },
-    {
-      title: 'Kubus',
-      items: [
-        { label: 'Volume', formula: 'V = s³' },
-        { label: 'Luas Permukaan', formula: 'LP = 6 × s²' }
-      ],
-      note: 's = panjang rusuk'
-    },
-    {
-      title: 'Balok',
-      items: [
-        { label: 'Volume', formula: 'V = p × l × t' },
-        { label: 'Luas Permukaan', formula: 'LP = 2(pl + pt + lt)' }
-      ],
-      note: 'p = panjang, l = lebar, t = tinggi'
-    },
-    {
-      title: 'Prisma Segitiga',
-      items: [
-        { label: 'Volume', formula: 'V = Luas alas × panjang' },
-        { label: 'Luas alas segitiga', formula: 'La = ½ × a × t' }
-      ],
-      note: 'a = alas segitiga, t = tinggi segitiga, panjang = panjang prisma'
-    },
-    {
-      title: 'Limas',
-      items: [
-        { label: 'Volume', formula: 'V = ⅓ × Luas alas × tinggi' }
-      ],
-      note: 'Luas alas bergantung bentuk alasnya (persegi, segitiga, dll.)'
-    }
+    { title: 'Persegi', topic: 'datar-dasar', lab: 'shapes',
+      items: [{ label: 'Luas', formula: 'L = s × s = s²' }, { label: 'Keliling', formula: 'K = 4 × s' }],
+      note: 's = panjang sisi',
+      why: 'Persegi berukuran s × s dapat diisi s baris persegi satuan, masing-masing berisi s kotak, sehingga luasnya s × s.',
+      example: { q: 'Lantai persegi bersisi 9 m. Berapa luasnya?', steps: ['L = s × s', 'L = 9 × 9 = 81 m²'] } },
+    { title: 'Persegi Panjang', topic: 'datar-dasar', lab: 'shapes',
+      items: [{ label: 'Luas', formula: 'L = p × l' }, { label: 'Keliling', formula: 'K = 2 × (p + l)' }],
+      note: 'p = panjang, l = lebar',
+      why: 'Keliling menjumlahkan 2 sisi panjang dan 2 sisi lebar; luas menghitung banyak persegi satuan di dalamnya.',
+      example: { q: 'Halaman 15 m × 10 m dipagari keliling. Berapa panjang pagar?', steps: ['K = 2 × (p + l)', 'K = 2 × (15 + 10) = 2 × 25 = 50 m'] } },
+    { title: 'Segitiga', topic: 'segitiga', lab: 'shapes',
+      items: [{ label: 'Luas', formula: 'L = ½ × a × t' }],
+      note: 'a = alas, t = tinggi (tegak lurus alas)',
+      why: 'Dua segitiga yang sama dapat disusun menjadi persegi panjang a × t, jadi satu segitiga luasnya setengahnya.',
+      example: { q: 'Atap segitiga beralas 8 m dan tinggi 5 m. Berapa luasnya?', steps: ['L = ½ × a × t', 'L = ½ × 8 × 5 = 20 m²'] } },
+    { title: 'Trapesium', topic: 'segiempat', lab: 'shapes',
+      items: [{ label: 'Luas', formula: 'L = ½ × (a + b) × t' }],
+      note: 'a, b = sisi sejajar, t = tinggi',
+      why: 'Dua trapesium yang sama (satu dibalik) membentuk jajargenjang beralas (a + b) dan tinggi t.',
+      example: { q: 'Sisi sejajar 6 m dan 10 m, tinggi 4 m. Luasnya?', steps: ['L = ½ × (6 + 10) × 4', 'L = ½ × 16 × 4 = 32 m²'] } },
+    { title: 'Jajargenjang', topic: 'segiempat',
+      items: [{ label: 'Luas', formula: 'L = a × t' }],
+      note: 'a = alas, t = tinggi (bukan sisi miring)',
+      why: 'Potong segitiga di satu sisi lalu tempel di sisi lain: jajargenjang berubah menjadi persegi panjang a × t.',
+      example: { q: 'Alas 8 m, tinggi 5 m. Luasnya?', steps: ['L = a × t = 8 × 5 = 40 m²'] } },
+    { title: 'Belah Ketupat & Layang-layang', topic: 'segiempat',
+      items: [{ label: 'Luas', formula: 'L = ½ × d₁ × d₂' }],
+      note: 'd₁, d₂ = panjang kedua diagonal',
+      why: 'Diagonal yang saling tegak lurus membagi bangun menjadi segitiga-segitiga yang bila disusun membentuk persegi panjang d₁ × d₂ dibagi 2.',
+      example: { q: 'Diagonal 12 cm dan 16 cm. Luasnya?', steps: ['L = ½ × 12 × 16 = 96 cm²'] } },
+    { title: 'Teorema Pythagoras', topic: 'pyth-miring', lab: 'pythagoras',
+      items: [{ label: 'Rumus', formula: 'a² + b² = c²' }, { label: 'Cari sisi miring', formula: 'c = √(a² + b²)' }, { label: 'Cari sisi tegak', formula: 'a = √(c² − b²)' }],
+      note: 'Hanya untuk segitiga siku-siku. c = sisi miring (terpanjang, di depan sudut 90°).',
+      why: 'Luas persegi pada sisi miring sama dengan jumlah luas persegi pada kedua sisi tegak. Coba buktikan di Lab!',
+      example: { q: 'Tangga 13 m, kaki tangga 5 m dari dinding. Tinggi yang dicapai?', steps: ['a² = c² − b² = 13² − 5² = 169 − 25 = 144', 'a = √144 = 12 m'] } },
+    { title: 'Tripel & Jenis Segitiga', topic: 'pyth-jenis',
+      items: [{ label: 'Siku-siku', formula: 'a² + b² = c²' }, { label: 'Lancip', formula: 'a² + b² > c²' }, { label: 'Tumpul', formula: 'a² + b² < c²' }],
+      note: 'c = sisi terpanjang. Tripel populer: 3-4-5, 5-12-13, 8-15-17, 7-24-25 (dan kelipatannya).',
+      why: 'Membandingkan a² + b² dengan c² memberi tahu apakah sudut terbesar tepat 90°, lebih kecil, atau lebih besar.',
+      example: { q: 'Sisi 5, 6, 7. Jenis segitiganya?', steps: ['5² + 6² = 61, 7² = 49', '61 > 49 → segitiga lancip'] } },
+    { title: 'Bentuk Akar', topic: 'pyth-akar',
+      items: [{ label: 'Sederhanakan', formula: '√(k² × r) = k√r' }, { label: 'Contoh', formula: '√50 = √(25 × 2) = 5√2' }],
+      note: 'Ketik akar dengan tombol √ (mis. 5√2) atau gunakan desimal 2 angka.',
+      why: 'Jika a² + b² bukan bilangan kuadrat, sisi miringnya berbentuk akar. Ambil faktor kuadrat terbesar keluar dari akar.',
+      example: { q: 'Sisi tegak 5 dan 5. Sisi miring?', steps: ['c² = 25 + 25 = 50', 'c = √50 = 5√2 ≈ 7,07'] } },
+    { title: 'Segitiga Siku-siku Istimewa', topic: 'pyth-istimewa',
+      items: [{ label: '45°-45°-90°', formula: '1 : 1 : √2' }, { label: '30°-60°-90°', formula: '1 : √3 : 2' }],
+      note: 'Sisi di depan 30° = setengah sisi miring.',
+      why: 'Perbandingan ini diturunkan dari Pythagoras pada separuh persegi (45°) dan separuh segitiga sama sisi (30°-60°).',
+      example: { q: 'Segitiga 30°-60°-90° dengan sisi terpendek 4 cm. Sisi miring dan sisi lainnya?', steps: ['Sisi miring = 2 × 4 = 8 cm', 'Sisi depan 60° = 4√3 cm'] } },
+    { title: 'Jarak Dua Titik', topic: 'pyth-koordinat',
+      items: [{ label: 'Rumus', formula: 'AB = √((x₂ − x₁)² + (y₂ − y₁)²)' }],
+      note: 'Selisih x dan y adalah sisi tegak; jarak AB adalah sisi miring.',
+      why: 'Garis AB bersama garis mendatar dan tegak membentuk segitiga siku-siku, jadi berlaku Pythagoras.',
+      example: { q: 'A(1, 2) dan B(4, 6). Jarak AB?', steps: ['Δx = 3, Δy = 4', 'AB = √(9 + 16) = √25 = 5'] } },
+    { title: 'Lingkaran', topic: 'lingkaran', lab: 'shapes',
+      items: [{ label: 'Keliling', formula: 'K = 2πr = πd' }, { label: 'Luas', formula: 'L = πr²' }],
+      note: 'r = jari-jari, d = 2r. π ≈ 22/7 (jika r kelipatan 7) atau 3,14',
+      why: 'π adalah perbandingan keliling dengan diameter yang sama untuk semua lingkaran.',
+      example: { q: 'Kolam berjari-jari 14 m. Luasnya? (π = 22/7)', steps: ['L = 22/7 × 14 × 14', 'L = 22 × 2 × 14 = 616 m²'] } },
+    { title: 'Busur & Juring', topic: 'busur-juring',
+      items: [{ label: 'Panjang busur', formula: '(α/360°) × 2πr' }, { label: 'Luas juring', formula: '(α/360°) × πr²' }],
+      note: 'α = sudut pusat',
+      why: 'Busur dan juring adalah bagian lingkaran yang sebanding dengan besar sudut pusatnya.',
+      example: { q: 'r = 14 cm, α = 90°. Panjang busur?', steps: ['Keliling = 2 × 22/7 × 14 = 88 cm', 'Busur = 90/360 × 88 = 22 cm'] } },
+    { title: 'Kubus & Balok', topic: 'ruang-datar', lab: '3d',
+      items: [{ label: 'Volume kubus', formula: 'V = s³' }, { label: 'LP kubus', formula: 'LP = 6s²' }, { label: 'Volume balok', formula: 'V = p × l × t' }, { label: 'LP balok', formula: 'LP = 2(pl + pt + lt)' }],
+      note: 'LP = luas permukaan',
+      why: 'Volume menghitung kubus satuan yang mengisi ruang; luas permukaan menjumlahkan semua sisi (kubus 6 sisi sama).',
+      example: { q: 'Balok 10 × 6 × 4 cm. Luas permukaan?', steps: ['pl = 60, pt = 40, lt = 24', 'LP = 2 × 124 = 248 cm²'] } },
+    { title: 'Prisma & Limas', topic: 'ruang-datar', lab: '3d',
+      items: [{ label: 'Volume prisma', formula: 'V = Luas alas × t' }, { label: 'Volume limas', formula: 'V = ⅓ × Luas alas × t' }],
+      note: 't = tinggi bangun ruang',
+      why: 'Tiga limas yang sama dapat mengisi penuh satu prisma beralas dan bertinggi sama, sehingga limas = ⅓ prisma.',
+      example: { q: 'Limas alas persegi 6 m, tinggi 10 m. Volume?', steps: ['Luas alas = 36 m²', 'V = ⅓ × 36 × 10 = 120 m³'] } },
+    { title: 'Tabung, Kerucut & Bola', topic: 'ruang-lengkung', lab: '3d',
+      items: [{ label: 'Volume tabung', formula: 'V = πr²t' }, { label: 'LP tabung', formula: 'LP = 2πr(r + t)' }, { label: 'Volume kerucut', formula: 'V = ⅓πr²t' }, { label: 'Garis pelukis', formula: 's = √(r² + t²)' }, { label: 'Volume bola', formula: 'V = 4/3 πr³' }, { label: 'LP bola', formula: 'LP = 4πr²' }],
+      note: 'Kerucut = "limas" beralas lingkaran; garis pelukis memakai Pythagoras.',
+      why: 'Tabung seperti prisma beralas lingkaran; kerucut sepertiga tabung dengan alas & tinggi sama.',
+      example: { q: 'Tabung r = 7 cm, t = 10 cm. Volume? (π = 22/7)', steps: ['V = 22/7 × 49 × 10', 'V = 1.540 cm³'] } },
+    { title: 'Konversi Satuan', topic: 'satuan',
+      items: [{ label: 'Panjang', formula: '1 m = 100 cm; 1 km = 1.000 m' }, { label: 'Luas', formula: '1 m² = 10.000 cm²' }, { label: 'Volume', formula: '1 m³ = 1.000 L; 1 dm³ = 1 L; 1 cm³ = 1 mL' }],
+      note: 'Tangga satuan: turun 1 tangga ×10 (panjang), ×100 (luas), ×1.000 (volume).',
+      why: 'Luas berdimensi dua dan volume berdimensi tiga, jadi faktor konversinya dipangkatkan 2 atau 3.',
+      example: { q: '3 m³ = ... liter?', steps: ['1 m³ = 1.000 liter', '3 m³ = 3.000 liter'] } }
   ];
 
-  return { worldStories, levels, formulas };
+  /* ======================================================
+     GENERATOR SOAL ACAK PER LEVEL
+     Setiap kali misi dimulai/diulang, angka soal berubah sehingga
+     siswa harus menghitung ulang (bukan menghafal jawaban).
+     ====================================================== */
+  const { ri, pick, mcq, hints: H, pickTriple, fmt } = QB;
+  const LEVEL_TOPIC = {
+    '1-1': 'datar-dasar', '1-2': 'datar-dasar', '1-3': 'datar-dasar', '1-4': 'segitiga', '1-5': 'datar-dasar',
+    '2-1': 'segiempat', '2-2': 'segiempat', '2-3': 'segiempat', '2-4': 'segiempat', '2-5': 'gabungan',
+    '3-1': 'pyth-miring', '3-2': 'pyth-tegak', '3-3': 'pyth-jenis', '3-4': 'pyth-miring', '3-5': 'pyth-tegak',
+    '4-1': 'lingkaran', '4-2': 'lingkaran', '4-3': 'lingkaran', '4-4': 'lingkaran', '4-5': 'lingkaran',
+    '5-1': 'ruang-datar', '5-2': 'ruang-datar', '5-3': 'ruang-datar', '5-4': 'ruang-datar', '5-5': 'ruang-datar'
+  };
+  const withTopic = (q, topic) => Object.assign(q, { topic: q.topic || topic });
+
+  const GEN = {
+    '1-1': () => {
+      const s = ri(3, 11), A = s * s;
+      return {
+        question: `Geser slider untuk mengubah panjang sisi persegi sehingga luasnya tepat <b>${A} cm²</b>.`,
+        targetLabel: `Luas = ${A} cm²`, answer: s, answerCheck: (v) => v * v === A,
+        hints: H('Persegi memiliki 4 sisi sama panjang. Luasnya = sisi × sisi.', 'L = s × s = s²', `s² = ${A} → s = √${A}. Berapa √${A}?`),
+        feedbackWrong: (v) => `Jika s = ${v}, maka luas = ${v} × ${v} = ${v * v}. Apakah sama dengan ${A}?`,
+        solution: [`L = s² = ${A}`, `s = √${A} = ${s} cm`]
+      };
+    },
+    '1-2': () => {
+      const p = ri(8, 20), l = ri(4, p - 2);
+      return {
+        question: `Fondasi ${pick(QB.ACEH.gedung)} berbentuk persegi panjang dengan panjang <b>${p} m</b> dan lebar <b>${l} m</b>. Berapa luas fondasi tersebut?`,
+        shapeParams: { width: p, height: l, labels: { p: `${p} m`, l: `${l} m` } }, answer: p * l,
+        hints: H('Luas mengukur bidang di dalam panjang dan lebar.', 'L = p × l', `L = ${p} × ${l} = ?`),
+        solution: [`Diketahui p = ${p} m, l = ${l} m`, `L = p × l = ${p} × ${l} = ${p * l} m²`]
+      };
+    },
+    '1-3': () => {
+      const p = ri(10, 25), l = ri(5, p - 3), K = 2 * (p + l);
+      const m = mcq(K, [
+        { v: p + l, fb: 'Kamu baru menjumlahkan p + l. Pagar mengelilingi 2 sisi panjang dan 2 sisi lebar.' },
+        { v: p * l, fb: 'Itu hasil p × l (luas), bukan keliling.' },
+        { v: 2 * p, fb: 'Kamu baru menghitung 2 × p. Sisi lebar juga perlu dipagari!' }
+      ], 'm');
+      return {
+        question: `Halaman ${pick(QB.ACEH.rumah)} berukuran panjang <b>${p} m</b> dan lebar <b>${l} m</b>. Berapa meter pagar yang dibutuhkan untuk mengelilinginya?`,
+        shapeParams: { width: p, height: l, labels: { p: `${p} m`, l: `${l} m` }, showPerimeter: true },
+        answer: K, ...m,
+        hints: H('Keliling = total panjang garis batas luar.', 'K = 2 × (p + l)', `K = 2 × (${p} + ${l}) = 2 × ${p + l}`),
+        solution: [`K = 2 × (p + l)`, `K = 2 × (${p} + ${l}) = 2 × ${p + l} = ${K} m`]
+      };
+    },
+    '1-4': () => {
+      const a = pick([4, 6, 8, 10, 12]), t = ri(2, 12), L = (a * t) / 2;
+      return {
+        question: `Rangka atap segitiga dengan alas <b>${a} m</b>. Geser slider untuk mengatur tinggi segitiga sehingga luasnya tepat <b>${fmt(L)} m²</b>.`,
+        shapeParams: { base: a }, targetLabel: `Luas = ${fmt(L)} m²`, answer: t,
+        answerCheck: (v) => Math.abs(0.5 * a * v - L) < 0.001,
+        hints: H('Segitiga = setengah persegi panjang.', 'L = ½ × alas × tinggi', `½ × ${a} × t = ${fmt(L)} → t = ${fmt(L)} ÷ ${a / 2}`),
+        feedbackWrong: (v) => `Dengan t = ${v}, luas = ½ × ${a} × ${v} = ${fmt(0.5 * a * v)} m². Target ${fmt(L)} m².`,
+        solution: [`½ × ${a} × t = ${fmt(L)}`, `${a / 2} × t = ${fmt(L)}`, `t = ${fmt(L)} ÷ ${a / 2} = ${t} m`]
+      };
+    },
+    '1-5': () => ({
+      bossQuestions: [
+        (() => { const q = QB.generate('datar-dasar'); while (q.type !== 'input') Object.assign(q, QB.generate('datar-dasar')); return q; })(),
+        QB.generate('segitiga'),
+        (() => {
+          const p = ri(5, 12), l = ri(4, 10);
+          return {
+            type: 'input', unit: 'ubin', answer: p * l, topic: 'datar-dasar',
+            question: `Lantai ${pick(QB.ACEH.rumah)} berukuran <b>${p} m × ${l} m</b> akan dipasangi ubin <b>1 m × 1 m</b>. Berapa ubin yang dibutuhkan?`,
+            shape: 'rectangle', shapeParams: { width: p, height: l, labels: { p: `${p} m`, l: `${l} m` }, showGrid: true },
+            hints: H('Jumlah ubin = luas lantai ÷ luas satu ubin.', 'Luas lantai = p × l, luas ubin = 1 m²', `${p} × ${l} = ?`),
+            solution: [`Luas lantai = ${p} × ${l} = ${p * l} m²`, `Jumlah ubin = ${p * l} ÷ 1 = ${p * l} ubin`],
+            feedbackWrong: () => 'Jumlah ubin = (p × l) ÷ (1 × 1).'
+          };
+        })()
+      ]
+    }),
+    '2-1': () => {
+      const a = ri(3, 9), b = a + ri(2, 8); let t = ri(2, 8);
+      if (((a + b) * t) % 2) t++;
+      const L = ((a + b) * t) / 2;
+      return {
+        question: `Atap kanopi berbentuk trapesium dengan sisi sejajar atas <b>${a} m</b>, bawah <b>${b} m</b>, dan tinggi <b>${t} m</b>. Berapa luas atap tersebut?`,
+        shapeParams: { topSide: a, bottomSide: b, height: t, labels: { a: `${a} m`, b: `${b} m`, t: `t = ${t} m` } }, answer: L,
+        hints: H('Trapesium punya 2 sisi sejajar dan tinggi di antaranya.', 'L = ½ × (a + b) × t', `L = ½ × (${a} + ${b}) × ${t}`),
+        solution: [`L = ½ × (${a} + ${b}) × ${t}`, `L = ½ × ${a + b} × ${t} = ${L} m²`]
+      };
+    },
+    '2-2': () => {
+      const a = ri(4, 10), t = ri(2, 10), L = a * t;
+      return {
+        question: `Dinding samping berbentuk jajargenjang dengan alas <b>${a} m</b>. Geser slider untuk mengatur tinggi agar luasnya tepat <b>${L} m²</b>.`,
+        shapeParams: { base: a }, targetLabel: `Luas = ${L} m²`, answer: t, answerCheck: (v) => a * v === L,
+        hints: H('Luas jajargenjang = alas × tinggi tegak (bukan sisi miring).', 'L = a × t', `${a} × t = ${L} → t = ${L} ÷ ${a}`),
+        feedbackWrong: (v) => `Dengan t = ${v}, luas = ${a} × ${v} = ${a * v} m². Target ${L} m².`,
+        solution: [`${a} × t = ${L}`, `t = ${L} ÷ ${a} = ${t} m`]
+      };
+    },
+    '2-3': () => {
+      const d1 = 2 * ri(3, 10); let d2; do { d2 = 2 * ri(4, 12); } while (d2 === d1);
+      const L = (d1 * d2) / 2;
+      return {
+        question: `Jendela ventilasi ${pick(QB.ACEH.gedung)} berbentuk belah ketupat dengan diagonal <b>d₁ = ${d1} cm</b> dan <b>d₂ = ${d2} cm</b>. Berapa luasnya?`,
+        shapeParams: { d1, d2, labels: { d1: `${d1} cm`, d2: `${d2} cm` } }, answer: L,
+        ...mcq(L, [
+          { v: d1 * d2, fb: 'Kamu mengalikan d₁ × d₂ tanpa ½.' },
+          { v: (d1 * d2) / 4, fb: 'Gunakan diagonal utuh, cukup dikali ½.' },
+          { v: d1 + d2, fb: 'Diagonal dikalikan, bukan dijumlahkan.' }
+        ], 'cm²'),
+        hints: H('Dua diagonal belah ketupat saling tegak lurus.', 'L = ½ × d₁ × d₂', `L = ½ × ${d1} × ${d2}`),
+        solution: [`L = ½ × ${d1} × ${d2} = ${L} cm²`]
+      };
+    },
+    '2-4': () => {
+      const d1 = ri(8, 20), d2 = 2 * ri(5, 12), L = (d1 * d2) / 2;
+      return {
+        question: `Hiasan gantung berbentuk layang-layang dengan diagonal <b>d₁ = ${d1} cm</b> dan <b>d₂ = ${d2} cm</b>. Hitunglah luasnya!`,
+        shapeParams: { d1, d2, labels: { d1: `${d1} cm`, d2: `${d2} cm` } }, answer: L,
+        hints: H('Layang-layang punya 2 diagonal tegak lurus, seperti belah ketupat.', 'L = ½ × d₁ × d₂', `L = ½ × ${d1} × ${d2}`),
+        solution: [`L = ½ × ${d1} × ${d2} = ${L} cm²`]
+      };
+    },
+    '2-5': () => {
+      const g1 = QB.generate('gabungan'); let g2 = QB.generate('gabungan');
+      let guard = 0; while (g2.type === g1.type && guard++ < 10) g2 = QB.generate('gabungan');
+      return { bossQuestions: [g1, g2, QB.generate('segiempat')] };
+    },
+    '3-1': () => {
+      const [a, b, c] = pickTriple(30);
+      return {
+        question: `Tangga ${pick(QB.ACEH.gedung)} memiliki tinggi <b>${a} m</b> dan jarak horizontal <b>${b} m</b>. Berapa panjang tangga (sisi miring)?`,
+        shapeParams: { a, b, unknown: 'c', labels: { a: `${a} m`, b: `${b} m`, c: '?' } }, answer: c,
+        reasoningQuestion: {
+          prompt: 'Sebelum menghitung, tentukan dulu: sisi mana yang dicari, dan rumus apa yang tepat?',
+          options: [
+            { text: 'Mencari sisi miring (c) → c² = a² + b²', explanation: 'Benar! Tangga adalah sisi terpanjang yang menghubungkan tinggi dan jarak horizontal.', correct: true },
+            { text: 'Mencari sisi tegak (a) → a² = c² − b²', explanation: `Tinggi sudah diketahui (${a} m). Yang dicari panjang tangga.`, correct: false },
+            { text: 'Mencari alas (b) → b² = c² − a²', explanation: `Jarak horizontal sudah diketahui (${b} m).`, correct: false }
+          ]
+        },
+        hints: H('Tangga adalah sisi miring (hipotenusa).', 'c² = a² + b²', `c² = ${a * a} + ${b * b} = ${c * c}. c = √${c * c}`),
+        solution: [`c² = ${a}² + ${b}² = ${a * a} + ${b * b} = ${c * c}`, `c = √${c * c} = ${c} m`]
+      };
+    },
+    '3-2': () => {
+      const [a, b, c] = pickTriple(30);
+      return {
+        question: `Kawat penopang tiang pemancar sepanjang <b>${c} m</b> diikat dari puncak tiang ke tanah sejauh <b>${b} m</b> dari kaki tiang. Berapa tinggi tiang?`,
+        shapeParams: { a, b, c, unknown: 'a', labels: { a: '?', b: `${b} m`, c: `${c} m` } }, answer: a,
+        reasoningQuestion: {
+          prompt: 'Perhatikan gambar! Sisi mana yang dicari? Rumus apa yang tepat?',
+          options: [
+            { text: 'Mencari sisi tegak (a) → a² = c² − b²', explanation: 'Benar! Tiang adalah sisi tegak, jadi kuadrat alas dikurangkan dari kuadrat sisi miring.', correct: true },
+            { text: 'Mencari sisi miring (c) → c² = a² + b²', explanation: `Kawat (${c} m) adalah sisi miring yang sudah diketahui.`, correct: false },
+            { text: 'Mencari alas (b) → b² = c² − a²', explanation: `Jarak di tanah (${b} m) sudah diketahui.`, correct: false }
+          ]
+        },
+        hints: H('Kawat = sisi miring, jarak tanah = alas, tiang = sisi tegak.', 'a² = c² − b²', `a² = ${c * c} − ${b * b} = ${a * a}`),
+        solution: [`a² = ${c}² − ${b}² = ${c * c} − ${b * b} = ${a * a}`, `a = √${a * a} = ${a} m`]
+      };
+    },
+    '3-3': () => {
+      const [a, b, c] = pick([[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 15, 17]]);
+      return {
+        puzzleConfig: {
+          triangle: { a, b, c },
+          draggables: [
+            { id: 'sqa', value: a * a, areaLabel: `${a}² = ${a * a}` },
+            { id: 'sqb', value: b * b, areaLabel: `${b}² = ${b * b}` },
+            { id: 'sqc', value: c * c, areaLabel: `${c}² = ${c * c}` }
+          ],
+          dropzones: [
+            { id: 'side-a', label: `Sisi a = ${a}`, correctValue: a * a },
+            { id: 'side-b', label: `Sisi b = ${b}`, correctValue: b * b },
+            { id: 'side-c', label: `Sisi c = ${c}`, correctValue: c * c }
+          ]
+        },
+        hints: H('Setiap sisi segitiga bisa dibuat persegi di atasnya. Luas persegi = sisi².', 'a² + b² = c²', `Cek: ${a * a} + ${b * b} = ${c * c}.`),
+        feedbackWrong: () => `Persegi milik sisi ${a} luasnya ${a}² = ${a * a}, sisi ${b} luasnya ${b * b}. Cocokkan lagi!`,
+        solution: [`a² = ${a}² = ${a * a}, b² = ${b}² = ${b * b}, c² = ${c}² = ${c * c}`, `${a * a} + ${b * b} = ${c * c} ✓ terbukti a² + b² = c²`]
+      };
+    },
+    '3-4': () => {
+      const [l, p, d] = pickTriple(26);
+      return {
+        question: `Jembatan penghubung berbentuk persegi panjang dengan panjang <b>${p} m</b> dan lebar <b>${l} m</b>. Berapa panjang kawat diagonal penguatnya?`,
+        shapeParams: { width: p, height: l, labels: { p: `${p} m`, l: `${l} m`, d: '?' } }, answer: d,
+        ...mcq(d, [
+          { v: p + l, fb: 'Diagonal bukan p + l. Gunakan Pythagoras!' },
+          { v: p * l, fb: 'Itu p × l (luas), bukan diagonal.' },
+          { v: d * d, fb: `${d * d} adalah d². Jangan lupa diakarkan!` }
+        ], 'm'),
+        hints: H('Diagonal membagi persegi panjang menjadi 2 segitiga siku-siku.', 'd² = p² + l²', `d² = ${p * p} + ${l * l} = ${d * d}`),
+        solution: [`d² = ${p}² + ${l}² = ${p * p} + ${l * l} = ${d * d}`, `d = √${d * d} = ${d} m`]
+      };
+    },
+    '3-5': () => ({ bossQuestions: [QB.generate('pyth-tegak'), QB.generate('pyth-jenis'), QB.generate('pyth-miring')] }),
+    '4-1': () => {
+      const r = pick([7, 14, 21, 28]), K = (44 * r) / 7;
+      return {
+        question: `Kolam air mancur di ${pick(QB.ACEH.taman)} berbentuk lingkaran dengan jari-jari <b>${r} m</b>. Berapa keliling kolam? (π = 22/7)`,
+        shapeParams: { r, labels: { r: `r = ${r} m` } }, answer: K,
+        hints: H('Keliling = panjang tepi satu putaran.', 'K = 2 × π × r', `K = 2 × 22/7 × ${r} = 44 × ${r / 7}`),
+        solution: [`K = 2 × 22/7 × ${r}`, `K = 44 × ${r / 7} = ${K} m`]
+      };
+    },
+    '4-2': () => {
+      const use22 = Math.random() < 0.5;
+      const r = use22 ? pick([7, 14]) : pick([2, 3, 4, 5, 6, 8, 9, 10, 11, 12]);
+      const pi = use22 ? 22 / 7 : 3.14, piTxt = use22 ? '22/7' : '3,14';
+      const A = Math.round(pi * r * r * 100) / 100;
+      return {
+        question: `Taman bunga berbentuk lingkaran. Geser slider untuk mengatur jari-jari agar luasnya tepat <b>${fmt(A)} m²</b>. (π = ${piTxt})`,
+        targetLabel: `Luas = ${fmt(A)} m²`, answer: r, answerCheck: (v) => Math.abs(pi * v * v - A) < 0.01,
+        hints: H('Luas lingkaran = hamparan di dalam batas taman.', 'L = π × r²', `r² = ${fmt(A)} ÷ ${piTxt} = ${r * r}. r = √${r * r}`),
+        feedbackWrong: (v) => `Dengan r = ${v}, luas = ${piTxt} × ${v * v} = ${fmt(pi * v * v)} m². Target ${fmt(A)} m².`,
+        solution: [`π × r² = ${fmt(A)}`, `r² = ${fmt(A)} ÷ ${piTxt} = ${r * r}`, `r = √${r * r} = ${r} m`]
+      };
+    },
+    '4-3': () => {
+      const d = pick([14, 28, 42]), busur = (11 * d) / 7, K = busur + d;
+      return {
+        question: `Teras depan berbentuk setengah lingkaran dengan diameter <b>${d} m</b>. Berapa panjang pagar untuk memagari seluruh tepinya? (π = 22/7)`,
+        shapeParams: { d, labels: { d: `d = ${d} m` } }, answer: K,
+        ...mcq(K, [
+          { v: busur, fb: `${busur} m baru busur lengkungnya. Tepi lurus (diameter) juga dipagari!` },
+          { v: 2 * busur, fb: `${2 * busur} m adalah keliling lingkaran penuh.` },
+          { v: busur + d / 2, fb: 'Tepi lurus setengah lingkaran adalah diameter, bukan jari-jari.' }
+        ], 'm'),
+        hints: H('Pagar = busur lengkung + garis lurus diameter.', 'K = ½ × π × d + d', `Busur = ½ × 22/7 × ${d} = ${busur}`),
+        solution: [`Busur = ½ × 22/7 × ${d} = ${busur} m`, `K = ${busur} + ${d} = ${K} m`]
+      };
+    },
+    '4-5': () => ({ bossQuestions: [QB.generate('lingkaran'), QB.generate('busur-juring'), QB.generate('lingkaran')] }),
+    '5-1': () => {
+      const p = ri(4, 12), l = ri(3, 8), t = ri(2, 6);
+      return {
+        question: `Gudang padi (Kroeng Pade) berbentuk balok dengan panjang <b>${p} m</b>, lebar <b>${l} m</b>, dan tinggi <b>${t} m</b>. Berapa volumenya?`,
+        shapeParams: { p, l, t, labels: { p: `${p} m`, l: `${l} m`, t: `${t} m` } }, answer: p * l * t,
+        hints: H('Volume = daya tampung ruang 3 dimensi.', 'V = p × l × t', `V = ${p} × ${l} × ${t}`),
+        solution: [`V = ${p} × ${l} × ${t} = ${p * l * t} m³`]
+      };
+    },
+    '5-2': () => {
+      let s; do { s = ri(2, 9); } while (s === 6);
+      return {
+        question: `Peti pusaka berbentuk kubus dengan rusuk <b>${s} m</b>. Berapa total luas permukaan kayu untuk melapisinya?`,
+        shapeParams: { s, labels: { s: `${s} m` } }, answer: 6 * s * s,
+        ...mcq(6 * s * s, [
+          { v: s ** 3, fb: `${s ** 3} adalah volume (s³), bukan luas permukaan.` },
+          { v: s * s, fb: 'Itu baru luas satu sisi. Kubus punya 6 sisi.' },
+          { v: 6 * s, fb: 'Luas tiap sisi adalah s², bukan s.' }
+        ], 'm²'),
+        hints: H('Kubus memiliki 6 sisi persegi yang sama.', 'LP = 6 × s²', `Satu sisi = ${s * s} m², lalu × 6`),
+        solution: [`Luas satu sisi = ${s} × ${s} = ${s * s} m²`, `LP = 6 × ${s * s} = ${6 * s * s} m²`]
+      };
+    },
+    '5-3': () => {
+      const a = pick([4, 6, 8]), t = ri(3, 6), La = (a * t) / 2, L = ri(2, 15), V = La * L;
+      return {
+        question: `Ruang loteng berbentuk prisma segitiga dengan alas segitiga <b>${a} m</b> dan tinggi segitiga <b>${t} m</b>. Geser slider untuk mengatur panjang atap agar volumenya tepat <b>${V} m³</b>.`,
+        shapeParams: { base: a, height: t }, targetLabel: `Volume = ${V} m³`, answer: L,
+        answerCheck: (v) => La * v === V,
+        hints: H('Volume prisma = luas penampang × panjang.', 'V = (½ × a × t) × panjang', `Luas alas = ${La} m². ${La} × panjang = ${V}`),
+        feedbackWrong: (v) => `Dengan panjang ${v} m, volume = ${La} × ${v} = ${La * v} m³. Target ${V} m³.`,
+        solution: [`Luas alas = ½ × ${a} × ${t} = ${La} m²`, `${La} × panjang = ${V} → panjang = ${V} ÷ ${La} = ${L} m`]
+      };
+    },
+    '5-5': () => ({
+      bossQuestions: [
+        (() => {
+          const s = ri(2, 10), V = s ** 3;
+          return {
+            type: 'input', unit: 'dm', answer: s, topic: 'ruang-datar',
+            question: `Bak penampungan air berbentuk kubus memiliki volume <b>${V} liter</b> (${V} dm³). Berapa panjang rusuknya?`,
+            shape: 'cube', shapeParams: { s, labels: { s: 's = ?', v: `V = ${V} dm³` } },
+            hints: H('Volume kubus = s × s × s.', 's = ∛V', `Bilangan berapa jika dipangkatkan 3 hasilnya ${V}?`),
+            solution: [`s³ = ${V}`, `s = ∛${V} = ${s} dm (${s} × ${s} × ${s} = ${V})`],
+            feedbackWrong: () => `Cari bilangan yang jika dikalikan 3 kali dengan dirinya sendiri hasilnya ${V}.`
+          };
+        })(),
+        QB.generate('ruang-lengkung'),
+        QB.generate('ruang-datar')
+      ]
+    })
+  };
+
+  /** Buat salinan level dengan angka soal baru (jika ada generatornya) */
+  function buildLevel(base) {
+    if (!base) return base;
+    const topic = LEVEL_TOPIC[base.id];
+    const lvl = Object.assign({}, base, { topic });
+    if (GEN[base.id]) Object.assign(lvl, GEN[base.id]());
+    if (lvl.bossQuestions) lvl.bossQuestions = lvl.bossQuestions.map(q => withTopic(Object.assign({}, q), topic));
+    if (!lvl.solution && base.formulaSortConfig) {
+      lvl.solution = [`Susunan benar: ${base.formulaSortConfig.correctOrder.join(' ')}`];
+    }
+    return lvl;
+  }
+
+  return { worldStories, levels, formulas, buildLevel, LEVEL_TOPIC };
 })();

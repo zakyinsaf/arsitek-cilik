@@ -9,8 +9,8 @@
     content="Arsitek Cilik: Misi Pythagoras - Game edukasi matematika geometri dan Teorema Pythagoras bertema arsitektur bangunan untuk siswa SMP (DMGC 2026 FKIP USK).">
   <meta name="theme-color" content="#F4F6F2">
   <title>Arsitek Cilik: Misi Pythagoras — Game Matematika SMP (DMGC 2026)</title>
-  <link rel="stylesheet" href="css/style.css?v=7">
-  <link rel="stylesheet" href="css/modern.css?v=7">
+  <link rel="stylesheet" href="css/style.css?v=13">
+  <link rel="stylesheet" href="css/modern.css?v=13">
 </head>
 
 <body data-screen="splash">
@@ -60,6 +60,8 @@
       </div>
       <div class="rank-card" id="menu-rank-card" aria-live="polite"></div>
 
+      <div id="home-test-banner" class="test-banner hidden"></div>
+
       <button id="btn-play" class="play-card">
         <span class="play-card-ico">🗺️</span>
         <span class="play-card-body">
@@ -72,6 +74,12 @@
 
       <div class="home-section-title">Mode Lainnya</div>
       <div class="tile-grid">
+        <button id="btn-practice" class="tile tile-green">
+          <span class="tile-ico">🎯</span><span class="tile-title">Latihan Topik</span><span class="tile-sub">15 topik, soal acak</span>
+        </button>
+        <button id="btn-report" class="tile tile-teal">
+          <span class="tile-ico">📊</span><span class="tile-title">Rapor Belajar</span><span class="tile-sub">Tes awal/akhir & penguasaan</span>
+        </button>
         <button id="btn-speed" class="tile tile-red">
           <span class="tile-ico">⚡</span><span class="tile-title">Ujian Kilat</span><span class="tile-sub">60 detik, 25 soal</span>
         </button>
@@ -124,6 +132,7 @@
           </div>
         </div>
       </div>
+      <div class="city-card" id="city-view" aria-label="Kota Acil: bangunan bertambah setiap misi selesai"></div>
       <div class="world-grid-heading">
         <span>🗺️ Wilayah Arsitektur (5 Dunia)</span>
       </div>
@@ -188,16 +197,20 @@
 
         <div class="about-section">
           <h3 class="about-section-title">Tujuan Pembelajaran</h3>
-          <p>Membantu siswa memahami konsep keliling dan luas bangun datar, Teorema Pythagoras, serta tripel Pythagoras
-            melalui latihan dan pemecahan masalah.</p>
+          <p>Membantu siswa SMP/MTs (Fase D Kurikulum Merdeka) memahami geometri dan pengukuran melalui pemecahan
+            masalah kontekstual bertema arsitektur Aceh, lengkap dengan bantuan bertahap dan pembahasan langkah demi langkah.</p>
         </div>
 
         <div class="about-section">
           <h3 class="about-section-title">Materi Pembelajaran</h3>
           <ul class="about-list">
-            <li>Keliling dan luas bangun datar, meliputi persegi, persegi panjang, segitiga, trapesium, jajargenjang,
-              belah ketupat, dan layang-layang.</li>
-            <li>Teorema Pythagoras dan tripel Pythagoras.</li>
+            <li>Keliling dan luas bangun datar: persegi, persegi panjang, segitiga, trapesium, jajargenjang, belah
+              ketupat, layang-layang, dan bangun gabungan.</li>
+            <li>Teorema Pythagoras: sisi miring & sisi tegak, tripel, jenis segitiga, hasil berbentuk akar, segitiga
+              siku-siku istimewa (45°, 30°-60°), dan jarak dua titik pada koordinat.</li>
+            <li>Lingkaran: keliling, luas, panjang busur, dan luas juring.</li>
+            <li>Bangun ruang: kubus, balok, prisma, limas, tabung, kerucut, dan bola.</li>
+            <li>Konversi satuan panjang, luas, dan volume.</li>
           </ul>
         </div>
 
@@ -216,10 +229,29 @@
           <em>Pahami konsepnya, pecahkan tantangannya!</em>
         </div>
 
+        <div class="about-section" id="settings-section">
+          <h3 class="about-section-title">👥 Profil Siswa</h3>
+          <p>Satu perangkat bisa dipakai beberapa siswa. Setiap profil punya progres, lencana, dan rapor sendiri.</p>
+          <div id="profile-list" class="profile-list"></div>
+          <button id="btn-add-profile" class="btn btn-sm btn-outline">➕ Tambah Profil</button>
+        </div>
+
+        <div class="about-section">
+          <h3 class="about-section-title">⚙️ Pengaturan</h3>
+          <label class="setting-row">
+            <span><b>Mode Bertahap</b><small>Misi terbuka berurutan (disarankan untuk belajar). Matikan agar semua misi terbuka.</small></span>
+            <input type="checkbox" id="set-structured" class="switch">
+          </label>
+          <label class="setting-row">
+            <span><b>Teks Besar</b><small>Perbesar ukuran tampilan agar lebih mudah dibaca.</small></span>
+            <input type="checkbox" id="set-largetext" class="switch">
+          </label>
+        </div>
+
         <div class="about-section about-danger">
           <h3 class="about-section-title">Pengaturan Data</h3>
-          <p>Progres tersimpan otomatis di perangkat ini (tanpa internet). Ingin mengulang dari awal?</p>
-          <button id="btn-reset-progress" class="btn btn-sm btn-danger-outline">🧹 Reset Semua Progres</button>
+          <p>Progres tersimpan otomatis di perangkat ini (tanpa internet). Reset hanya menghapus data profil aktif.</p>
+          <button id="btn-reset-progress" class="btn btn-sm btn-danger-outline">🧹 Reset Progres Profil Ini</button>
         </div>
       </div>
     </section>
@@ -332,6 +364,26 @@
           <!-- Real-time volume and surface area breakdown -->
         </div>
       </div>
+    </section>
+
+    <!-- 10c. Layar Latihan Topik -->
+    <section id="screen-practice" class="screen">
+      <div class="page-head">
+        <h2 class="page-title">🎯 Latihan Topik</h2>
+        <p class="page-sub">Setiap sesi berisi 5 soal acak lengkap dengan pembahasan. Bantuan bebas dipakai.</p>
+      </div>
+      <div id="practice-quick" class="practice-quick"></div>
+      <div id="practice-topics"></div>
+    </section>
+
+    <!-- 10d. Layar Kuis (Latihan / Tes) -->
+    <section id="screen-quiz" class="screen">
+      <div id="quiz-area"></div>
+    </section>
+
+    <!-- 10e. Layar Rapor Belajar -->
+    <section id="screen-report" class="screen">
+      <div id="report-area"></div>
     </section>
 
     <!-- 10b. Layar Koleksi Lencana -->
@@ -462,17 +514,19 @@
     <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Navigasi utama">
       <button class="nav-item" data-nav="menu"><span class="nav-ico">🏠</span><span>Beranda</span></button>
       <button class="nav-item" data-nav="world"><span class="nav-ico">🗺️</span><span>Misi</span></button>
+      <button class="nav-item" data-nav="practice"><span class="nav-ico">🎯</span><span>Latihan</span></button>
       <button class="nav-item" data-nav="speed"><span class="nav-ico">⚡</span><span>Kilat</span></button>
-      <button class="nav-item" data-nav="lab"><span class="nav-ico">🔬</span><span>Lab</span></button>
-      <button class="nav-item" data-nav="badges"><span class="nav-ico">🏅</span><span>Lencana</span></button>
+      <button class="nav-item" data-nav="report"><span class="nav-ico">📊</span><span>Rapor</span></button>
     </nav>
   </div>
 
   <!-- Script Modules -->
-  <script src="js/audio.js?v=7"></script>
-  <script src="js/levels.js?v=7"></script>
-  <script src="js/engine.js?v=7"></script>
-  <script src="js/main.js?v=7"></script>
+  <script src="js/profile.js?v=13"></script>
+  <script src="js/audio.js?v=13"></script>
+  <script src="js/questions.js?v=13"></script>
+  <script src="js/levels.js?v=13"></script>
+  <script src="js/engine.js?v=13"></script>
+  <script src="js/main.js?v=13"></script>
 </body>
 
 </html>

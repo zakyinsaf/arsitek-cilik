@@ -51,13 +51,13 @@ const GameEngine = (() => {
         totalScore: totalScore,
         soundOn: GameAudio.isOn()
       };
-      localStorage.setItem('arsitekCilik_save_v2', JSON.stringify(data));
+      localStorage.setItem(Profile.key('arsitekCilik_save_v2'), JSON.stringify(data));
     } catch (e) { /* silently fail */ }
   }
 
   function loadGame() {
     try {
-      const raw = localStorage.getItem('arsitekCilik_save_v2');
+      const raw = localStorage.getItem(Profile.key('arsitekCilik_save_v2'));
       if (raw) {
         const data = JSON.parse(raw);
         if (data.progress && data.progress.length === 5) {
@@ -121,10 +121,18 @@ const GameEngine = (() => {
     if (raw === null || raw === undefined || String(raw).trim() === '') {
       return { valid: false, error: 'Masukkan angka dulu!' };
     }
-    // Terima koma desimal (format Indonesia) & buang spasi/satuan yang tidak sengaja diketik
-    let str = String(raw).trim().replace(/\s+/g, '').replace(',', '.')
-      .replace(/(cm|dm|m|km|ubin)?[²³23]?$/i, (m) => (/^[23]$/.test(m) ? m : ''));
-    const num = /^-?\d*\.?\d+$/.test(str) ? Number(str) : NaN;
+    // Normalisasi: hapus spasi, satuan di akhir (cm, m², liter, ...), kata "akar" → √
+    let str = String(raw).trim().replace(/\s+/g, '').replace(/akar/gi, '√')
+      .replace(/[a-zA-Z]+[²³23]?$/, '').replace(/[²³]$/, '');
+    // Pemisah ribuan gaya Indonesia: 10.000 → 10000
+    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(str)) str = str.replace(/\./g, '');
+    str = str.replace(',', '.');
+    let num = NaN;
+    const sq = str.match(/^(\d+(?:\.\d+)?)?(?:×|\*)?√\(?(\d+(?:\.\d+)?)\)?$/);
+    const fr = str.match(/^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);
+    if (sq) num = (sq[1] ? Number(sq[1]) : 1) * Math.sqrt(Number(sq[2]));
+    else if (fr && Number(fr[2]) !== 0) num = Number(fr[1]) / Number(fr[2]);
+    else if (/^-?\d*\.?\d+$/.test(str)) num = Number(str);
     if (isNaN(num)) {
       return { valid: false, error: 'Masukkan angka yang valid!' };
     }
@@ -134,8 +142,8 @@ const GameEngine = (() => {
     return { valid: true, value: num };
   }
 
-  function checkAnswer(input, answer) {
-    return Math.abs(input - answer) <= 0.01;
+  function checkAnswer(input, answer, tol = 0.01) {
+    return Math.abs(input - answer) <= tol;
   }
 
   /* --- Debounce Submit --- */
@@ -148,12 +156,21 @@ const GameEngine = (() => {
   }
 
   /* --- Level Management --- */
+  /**
+   * Mode Bebas (bawaan): semua misi terbuka (cocok untuk demo/juri).
+   * Mode Bertahap (Pengaturan): misi terbuka berurutan setelah misi sebelumnya selesai.
+   */
   function isLevelUnlocked(w, l) {
-    return true; // Semua level tidak dikunci agar bisa langsung diakses
+    if (!Profile.getSetting('structured')) return true;
+    const idx = w * 5 + l;
+    if (idx === 0) return true;
+    if (progress[w] && progress[w][l] && progress[w][l].completed) return true;
+    const pw = Math.floor((idx - 1) / 5), pl = (idx - 1) % 5;
+    return !!(progress[pw] && progress[pw][pl] && progress[pw][pl].completed);
   }
 
   function isWorldUnlocked(w) {
-    return true; // Semua dunia tidak dikunci agar bisa langsung diakses
+    return isLevelUnlocked(w, 0);
   }
 
   function getWorldProgress(w) {
@@ -298,6 +315,103 @@ const GameEngine = (() => {
     const lc = labels.c || c;
     const mx = (x2 + x3) / 2 + 14, my = (y2 + y3) / 2;
     svg += svgText(mx, my, `c = ${lc}`, 13, unknown === 'c' ? COLORS.dim : COLORS.stroke, 'start', true);
+    // Label sudut (segitiga istimewa)
+    if (params.angles) {
+      if (params.angles.right) svg += svgText(x2 - 30, y2 - 6, params.angles.right, 12, COLORS.blue, 'middle', true);
+      if (params.angles.top) svg += svgText(x3 + 12, y3 + 30, params.angles.top, 12, COLORS.blue, 'start', true);
+    }
+    return svg;
+  }
+
+  // --- Bidang Koordinat Kartesius (jarak dua titik) ---
+  function renderCoordinate(p) {
+    const { x1, y1, x2, y2 } = p;
+    const maxV = Math.max(10, x1, x2, y1, y2);
+    const unit = Math.min(24, 250 / maxV);
+    const ox = 60, oy = 270;
+    const X = (v) => ox + v * unit, Y = (v) => oy - v * unit;
+    let svg = '';
+    for (let i = 0; i <= maxV; i++) {
+      svg += `<line x1="${X(i)}" y1="${Y(0)}" x2="${X(i)}" y2="${Y(maxV)}" stroke="#E4EAE6" stroke-width="1"/>`;
+      svg += `<line x1="${X(0)}" y1="${Y(i)}" x2="${X(maxV)}" y2="${Y(i)}" stroke="#E4EAE6" stroke-width="1"/>`;
+      if (i % 2 === 0) {
+        svg += svgText(X(i), oy + 15, `${i}`, 10, '#8A958F');
+        if (i > 0) svg += svgText(ox - 10, Y(i) + 4, `${i}`, 10, '#8A958F', 'end');
+      }
+    }
+    svg += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(maxV) + 10}" y2="${Y(0)}" stroke="#555" stroke-width="1.5"/>`;
+    svg += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(0)}" y2="${Y(maxV) - 10}" stroke="#555" stroke-width="1.5"/>`;
+    svg += svgText(X(maxV) + 14, Y(0) + 4, 'x', 12, '#555', 'start', true);
+    svg += svgText(X(0), Y(maxV) - 14, 'y', 12, '#555', 'middle', true);
+    // Segitiga bantu
+    svg += svgDashedLine(X(x1), Y(y1), X(x2), Y(y1), COLORS.accent);
+    svg += svgDashedLine(X(x2), Y(y1), X(x2), Y(y2), COLORS.accent);
+    svg += `<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" stroke="${COLORS.dim}" stroke-width="3"/>`;
+    svg += `<circle cx="${X(x1)}" cy="${Y(y1)}" r="5" fill="${COLORS.stroke}"/>`;
+    svg += `<circle cx="${X(x2)}" cy="${Y(y2)}" r="5" fill="${COLORS.stroke}"/>`;
+    svg += svgText(X(x1) - 8, Y(y1) + 18, `A(${x1}, ${y1})`, 12, COLORS.stroke, 'middle', true);
+    svg += svgText(X(x2) + 8, Y(y2) - 10, `B(${x2}, ${y2})`, 12, COLORS.stroke, 'middle', true);
+    return svg;
+  }
+
+  // --- Juring / Busur lingkaran ---
+  function renderSector(r, angle, labels = {}) {
+    const cx = 200, cy = 155, R = 105;
+    const rad = (angle * Math.PI) / 180;
+    const ex = cx + R * Math.cos(-rad), ey = cy + R * Math.sin(-rad);
+    const large = angle > 180 ? 1 : 0;
+    let svg = '';
+    svg += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#D5C8E0" stroke-width="1.5" stroke-dasharray="5,4"/>`;
+    svg += `<path d="M ${cx} ${cy} L ${cx + R} ${cy} A ${R} ${R} 0 ${large} 0 ${ex} ${ey} Z" fill="rgba(155,89,182,0.18)" stroke="${COLORS.purple}" stroke-width="2.5"/>`;
+    svg += `<path d="M ${cx + R} ${cy} A ${R} ${R} 0 ${large} 0 ${ex} ${ey}" fill="none" stroke="${COLORS.dim}" stroke-width="4"/>`;
+    svg += `<path d="M ${cx + 22} ${cy} A 22 22 0 ${large} 0 ${cx + 22 * Math.cos(-rad)} ${cy + 22 * Math.sin(-rad)}" fill="none" stroke="${COLORS.purple}" stroke-width="1.5"/>`;
+    const mid = -rad / 2;
+    svg += svgText(cx + 40 * Math.cos(mid), cy + 40 * Math.sin(mid) + 4, `${angle}°`, 13, COLORS.purple, 'middle', true);
+    svg += svgText(cx + R / 2, cy + 18, labels.r || `r = ${r}`, 13, COLORS.purple, 'middle', true);
+    svg += `<circle cx="${cx}" cy="${cy}" r="3" fill="${COLORS.purple}"/>`;
+    return svg;
+  }
+
+  // --- Tabung ---
+  function renderCylinder(r, t, labels = {}) {
+    const cx = 200, rx = 70, ry = 22;
+    const h = Math.min(170, Math.max(70, (t / Math.max(r, 1)) * 60));
+    const top = 150 - h / 2, bot = 150 + h / 2;
+    let svg = '';
+    svg += `<path d="M ${cx - rx} ${top} L ${cx - rx} ${bot} A ${rx} ${ry} 0 0 0 ${cx + rx} ${bot} L ${cx + rx} ${top}" fill="rgba(41,128,185,0.15)" stroke="${COLORS.blue}" stroke-width="2.5"/>`;
+    svg += `<path d="M ${cx - rx} ${bot} A ${rx} ${ry} 0 0 1 ${cx + rx} ${bot}" fill="none" stroke="${COLORS.blue}" stroke-width="1.5" stroke-dasharray="5,4"/>`;
+    svg += `<ellipse cx="${cx}" cy="${top}" rx="${rx}" ry="${ry}" fill="rgba(41,128,185,0.08)" stroke="${COLORS.blue}" stroke-width="2.5"/>`;
+    svg += `<line x1="${cx}" y1="${top}" x2="${cx + rx}" y2="${top}" stroke="${COLORS.dim}" stroke-width="2"/>`;
+    svg += svgText(cx + rx / 2, top - 6, labels.r || `r = ${r}`, 13, COLORS.dim, 'middle', true);
+    svg += svgDashedLine(cx + rx + 16, top, cx + rx + 16, bot, COLORS.stroke);
+    svg += svgText(cx + rx + 22, 154, labels.t || `t = ${t}`, 13, COLORS.stroke, 'start', true);
+    return svg;
+  }
+
+  // --- Kerucut ---
+  function renderCone(r, t, labels = {}) {
+    const cx = 200, rx = 80, ry = 24, base = 235, apex = 50;
+    let svg = '';
+    svg += `<path d="M ${cx - rx} ${base} L ${cx} ${apex} L ${cx + rx} ${base} A ${rx} ${ry} 0 0 1 ${cx - rx} ${base} Z" fill="rgba(232,168,56,0.18)" stroke="${COLORS.accent}" stroke-width="2.5"/>`;
+    svg += `<path d="M ${cx - rx} ${base} A ${rx} ${ry} 0 0 1 ${cx + rx} ${base}" fill="none" stroke="${COLORS.accent}" stroke-width="1.5" stroke-dasharray="5,4"/>`;
+    svg += svgDashedLine(cx, apex, cx, base, COLORS.dim);
+    svg += `<line x1="${cx}" y1="${base}" x2="${cx + rx}" y2="${base}" stroke="${COLORS.stroke}" stroke-width="2"/>`;
+    svg += svgText(cx + rx / 2, base + 18, labels.r || `r = ${r}`, 13, COLORS.stroke, 'middle', true);
+    svg += svgText(cx - 8, (apex + base) / 2, labels.t || `t = ${t}`, 13, COLORS.dim, 'end', true);
+    if (labels.s) svg += svgText(cx + rx / 2 + 14, (apex + base) / 2 - 6, labels.s, 13, COLORS.blue, 'start', true);
+    return svg;
+  }
+
+  // --- Bola ---
+  function renderSphere(r, labels = {}) {
+    const cx = 200, cy = 150, R = 105;
+    let svg = '';
+    svg += `<defs><radialGradient id="sph-g" cx="0.35" cy="0.3" r="0.8"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#A9D6F5"/></radialGradient></defs>`;
+    svg += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#sph-g)" stroke="${COLORS.blue}" stroke-width="2.5"/>`;
+    svg += `<ellipse cx="${cx}" cy="${cy}" rx="${R}" ry="28" fill="none" stroke="${COLORS.blue}" stroke-width="1.5" stroke-dasharray="5,4"/>`;
+    svg += `<line x1="${cx}" y1="${cy}" x2="${cx + R}" y2="${cy}" stroke="${COLORS.dim}" stroke-width="2"/>`;
+    svg += `<circle cx="${cx}" cy="${cy}" r="3" fill="${COLORS.dim}"/>`;
+    svg += svgText(cx + R / 2, cy - 8, labels.r || `r = ${r}`, 13, COLORS.dim, 'middle', true);
     return svg;
   }
 
@@ -543,10 +657,11 @@ const GameEngine = (() => {
   function renderPyramid(base, height, cx = 200, cy = 150) {
     const b = base || 6;
     const h = height || 10;
-    const scale = 10;
-    const bw = b * scale * 0.6, bh = b * scale * 0.3;
-    const py = cy + bh;
-    const apex = cy - h * scale * 0.35;
+    // Skala otomatis agar limas selalu terlihat jelas
+    const bw = 110, bh = 40;
+    const hp = Math.max(90, Math.min(170, (h / b) * 110));
+    const py = cy + 40;
+    const apex = py - hp;
     let svg = '';
     // Base (diamond shape for 3D effect)
     svg += `<polygon points="${cx},${py - bh} ${cx + bw},${py} ${cx},${py + bh} ${cx - bw},${py}" fill="rgba(41,128,185,0.1)" stroke="${COLORS.blue}" stroke-width="2"/>`;
@@ -557,7 +672,8 @@ const GameEngine = (() => {
     svg += `<line x1="${cx}" y1="${py + bh}" x2="${cx}" y2="${apex}" stroke="${COLORS.blue}" stroke-width="1.5" stroke-dasharray="4,3"/>`;
     // Height dashed
     svg += svgDashedLine(cx, apex, cx, py, COLORS.dim);
-    svg += svgText(cx + 14, (apex + py) / 2, `t = ${h}`, 12, COLORS.dim, 'start', true);
+    svg += svgText(cx + 14, (apex + py) / 2, `t = ${h}`, 13, COLORS.dim, 'start', true);
+    if (base) svg += svgText(cx + bw / 2 + 10, py + bh / 2 + 18, `s = ${b}`, 13, COLORS.blue, 'start', true);
     return svg;
   }
 
@@ -618,6 +734,21 @@ const GameEngine = (() => {
         break;
       case 'triangularPrism':
         inner = renderTriangularPrism(p.base || 6, p.height || 4, dynamicValue);
+        break;
+      case 'coordinate':
+        inner = renderCoordinate(p);
+        break;
+      case 'sector':
+        inner = renderSector(p.r, p.angle, p.labels || {});
+        break;
+      case 'cylinder':
+        inner = renderCylinder(p.r, p.t, p.labels || {});
+        break;
+      case 'cone':
+        inner = renderCone(p.r, p.t, p.labels || {});
+        break;
+      case 'sphere':
+        inner = renderSphere(p.r, p.labels || {});
         break;
       case 'pyramid':
         inner = renderPyramid(p.base, p.height);

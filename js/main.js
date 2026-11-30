@@ -21,7 +21,10 @@
     about: $('screen-about'),
     lab: $('screen-lab'),
     speed: $('screen-speed'),
-    badges: $('screen-badges')
+    badges: $('screen-badges'),
+    practice: $('screen-practice'),
+    quiz: $('screen-quiz'),
+    report: $('screen-report')
   };
 
   // Header
@@ -124,7 +127,7 @@
 
   /* --- Sistem Lencana (Achievements) --- */
   const Achievements = (() => {
-    const KEY = 'arsitekCilik_achievements_v1';
+    const KEY = Profile.key('arsitekCilik_achievements_v1');
     const DEFS = [
       { id: 'first_mission', icon: '🧱', title: 'Batu Pertama', desc: 'Selesaikan misi pertamamu.' },
       { id: 'perfect', icon: '🎯', title: 'Presisi Sempurna', desc: 'Selesaikan misi tanpa salah dan tanpa bantuan.' },
@@ -219,6 +222,115 @@
     function count() { return Object.keys(data.unlocked).length; }
     return { onLevelComplete, onSpeedEnd, onTripleFound, checkProgress, list, count, total: DEFS.length, reset };
   })();
+
+  /* --- Penguasaan Topik & Riwayat Tes (per profil) --- */
+  const Mastery = (() => {
+    const KEY = Profile.key('arsitekCilik_mastery_v1');
+    let data = { topics: {}, tests: { pre: null, post: null }, log: [] };
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) data = Object.assign(data, JSON.parse(raw));
+    } catch (e) { /* abaikan */ }
+    function save() {
+      try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* abaikan */ }
+    }
+    /** Catat satu jawaban (benar/salah) untuk sebuah topik */
+    function record(topic, correct, source = 'misi') {
+      if (!topic) return;
+      const t = data.topics[topic] || (data.topics[topic] = { a: 0, c: 0, recent: [] });
+      t.a++;
+      if (correct) t.c++;
+      t.recent = [...(t.recent || []), correct ? 1 : 0].slice(-10);
+      data.log.push({ t: Date.now(), topic, ok: correct ? 1 : 0, src: source });
+      if (data.log.length > 600) data.log = data.log.slice(-600);
+      save();
+    }
+    /** Skor penguasaan 0–100 (berbobot pada 10 jawaban terakhir) */
+    function score(topic) {
+      const t = data.topics[topic];
+      if (!t || !t.a) return null;
+      const r = t.recent && t.recent.length ? t.recent : null;
+      const recent = r ? r.reduce((x, y) => x + y, 0) / r.length : t.c / t.a;
+      return Math.round((0.7 * recent + 0.3 * (t.c / t.a)) * 100);
+    }
+    function level(sc) {
+      if (sc === null) return { label: 'Belum dicoba', cls: 'none' };
+      if (sc >= 80) return { label: 'Mahir', cls: 'good' };
+      if (sc >= 50) return { label: 'Berkembang', cls: 'mid' };
+      return { label: 'Perlu Latihan', cls: 'low' };
+    }
+    function weakest(n = 3) {
+      return QB.TOPICS
+        .map(t => ({ id: t.id, sc: score(t.id) }))
+        .filter(x => x.sc !== null)
+        .sort((a, b) => a.sc - b.sc)
+        .slice(0, n)
+        .filter(x => x.sc < 80)
+        .map(x => x.id);
+    }
+    function saveTest(kind, result) { data.tests[kind] = result; save(); }
+    function tests() { return data.tests; }
+    function stats(topic) { return data.topics[topic] || { a: 0, c: 0 }; }
+    function reset() { data = { topics: {}, tests: { pre: null, post: null }, log: [] }; save(); }
+    function exportCSV() {
+      const prof = Profile.active();
+      const rows = [['Nama', 'Topik', 'Kelompok', 'Dijawab', 'Benar', 'Skor Penguasaan', 'Status']];
+      QB.TOPICS.forEach(t => {
+        const st = stats(t.id), sc = score(t.id);
+        rows.push([prof.name, t.title, t.group, st.a, st.c, sc === null ? '' : sc, level(sc).label]);
+      });
+      rows.push([]);
+      ['pre', 'post'].forEach(k => {
+        const r = data.tests[k];
+        rows.push([prof.name, k === 'pre' ? 'Tes Awal' : 'Tes Akhir', '', r ? r.total : '', r ? r.correct : '', r ? Math.round((r.correct / r.total) * 100) : '', r ? r.date : 'Belum']);
+      });
+      rows.push([prof.name, 'Misi Petualangan Selesai', '', 25, GameEngine.getTotalCompleted(), '', `${GameEngine.getTotalStars()} bintang`]);
+      return rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    }
+    return { record, score, level, weakest, saveTest, tests, stats, reset, exportCSV };
+  })();
+
+  /* --- Helper soal: pembahasan, bacakan soal, keypad √ --- */
+  function renderSolutionHtml(steps, open = false) {
+    if (!steps || !steps.length) return '';
+    return `<details class="solution-box"${open ? ' open' : ''}>
+      <summary>📖 Pembahasan langkah demi langkah</summary>
+      <ol>${steps.map(st => `<li>${st}</li>`).join('')}</ol>
+    </details>`;
+  }
+  function ttsButtonHtml() {
+    return 'speechSynthesis' in window ? '<button class="btn-tts" type="button" data-tts>🗣️ Bacakan Soal</button>' : '';
+  }
+  function bindTTS(scope, text) {
+    const btn = scope.querySelector('[data-tts]');
+    if (btn) btn.addEventListener('click', () => SpeechHelper.speak(text, btn));
+  }
+  function answerInputHtml(unit, id = 'input-answer') {
+    return `<div class="input-group">
+        <input type="text" class="input-answer" id="${id}" inputmode="decimal" placeholder="Jawaban..." autocomplete="off" aria-label="Kolom jawaban">
+        <span class="input-unit">${unit || ''}</span>
+      </div>
+      <div class="keypad-row" data-for="${id}" aria-label="Simbol bantu">
+        <button type="button" class="keypad-key" data-ins="√" title="Akar">√</button>
+        <button type="button" class="keypad-key" data-ins="," title="Koma desimal">,</button>
+        <button type="button" class="keypad-key" data-ins="/" title="Pecahan">/</button>
+        <button type="button" class="keypad-key" data-del="1" title="Hapus">⌫</button>
+      </div>`;
+  }
+  function bindKeypad(scope) {
+    scope.querySelectorAll('.keypad-row').forEach(row => {
+      const input = $(row.dataset.for);
+      if (!input) return;
+      row.addEventListener('click', (e) => {
+        const k = e.target.closest('.keypad-key');
+        if (!k) return;
+        GameAudio.click();
+        if (k.dataset.del) input.value = input.value.slice(0, -1);
+        else input.value += k.dataset.ins;
+        input.focus();
+      });
+    });
+  }
 
   /* --- Web Speech API (Text-to-Speech Offline) --- */
   const SpeechHelper = {
@@ -352,8 +464,9 @@
     // Update header title
     const titles = {
       splash: '', menu: 'Beranda', world: 'Pilih Dunia', level: 'Pilih Level',
-      story: 'Cerita', challenge: '', result: 'Hasil', formula: 'Pelajari Rumus', about: 'Tentang',
-      lab: 'Studio Lab Geometri', speed: 'Ujian Kilat Pythagoras', badges: 'Koleksi Lencana'
+      story: 'Cerita', challenge: '', result: 'Hasil', formula: 'Pelajari Rumus',
+      lab: 'Studio Lab Geometri', about: 'Tentang & Pengaturan', speed: 'Ujian Kilat Pythagoras', badges: 'Koleksi Lencana',
+      practice: 'Latihan Topik', quiz: 'Latihan', report: 'Rapor Belajar'
     };
     headerTitle.textContent = options.title || titles[name] || '';
 
@@ -375,6 +488,9 @@
       case 'lab': renderLab(); break;
       case 'speed': renderSpeedScreen(); break;
       case 'badges': renderBadges(); break;
+      case 'practice': renderPractice(); break;
+      case 'quiz': renderQuiz(); break;
+      case 'report': renderReport(); break;
     }
     // Gulir ke atas setiap pindah layar
     if (target) target.scrollTop = 0;
@@ -382,7 +498,7 @@
   let historyArmed = false;
 
   /* --- Navigasi Bawah --- */
-  const NAV_SCREENS = ['menu', 'world', 'level', 'speed', 'lab', 'badges', 'formula', 'about'];
+  const NAV_SCREENS = ['menu', 'world', 'level', 'speed', 'lab', 'badges', 'formula', 'about', 'practice', 'report'];
   function updateBottomNav(name) {
     const nav = $('bottom-nav');
     if (!nav) return;
@@ -431,6 +547,9 @@
       case 'about': showScreen('menu'); break;
       case 'lab': showScreen('menu'); break;
       case 'badges': showScreen('menu'); break;
+      case 'practice': showScreen('menu'); break;
+      case 'report': showScreen('menu'); break;
+      case 'quiz': showScreen(quiz && quiz.mode === 'practice' ? 'practice' : 'report'); break;
       case 'speed':
         if (speedTimerInterval) {
           clearInterval(speedTimerInterval);
@@ -491,6 +610,7 @@
     const levelEl = $('menu-level-count');
     if (levelEl) levelEl.textContent = GameEngine.getTotalCompleted();
     renderRankCard($('menu-rank-card'));
+    renderTestBanner();
     const badgeCount = $('menu-badge-count');
     if (badgeCount) badgeCount.textContent = `${Achievements.count()}/${Achievements.total}`;
 
@@ -520,7 +640,7 @@
     if (greet) {
       const h = new Date().getHours();
       const waktu = h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam';
-      greet.textContent = `${waktu}, Arsitek! 👋`;
+      greet.textContent = `${waktu}, ${Profile.active().name}! 👋`;
     }
   }
 
@@ -573,6 +693,8 @@
     const worldEl = $('dash-worlds-done');
     if (worldEl) worldEl.textContent = `${completedWorlds}/5`;
 
+    renderCity($('city-view'));
+
     const grid = $('world-grid');
     grid.innerHTML = '';
     GAME_DATA.worldStories.forEach((w, i) => {
@@ -609,6 +731,44 @@
     el.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
     });
+  }
+
+  /* --- Kota Acil: visual progres (bangunan muncul saat misi selesai) --- */
+  function renderCity(el) {
+    if (!el) return;
+    const prog = GameEngine.progress();
+    const colors = ['#1FA463', '#F2A93B', '#EF5B4C', '#9B59B6', '#2D7FD3'];
+    const W = 360, ground = 128;
+    let blds = '';
+    let built = 0;
+    for (let w = 0; w < 5; w++) {
+      for (let l = 0; l < 5; l++) {
+        const x = 10 + (w * 5 + l) * 13.6;
+        const p = prog[w][l];
+        if (p.completed) {
+          built++;
+          const h = 26 + p.stars * 18 + (l === 4 ? 14 : 0);
+          const c = colors[w];
+          blds += `<g class="city-b" style="animation-delay:${(w * 5 + l) * 0.03}s">
+            <rect x="${x}" y="${ground - h}" width="12" height="${h}" rx="2" fill="${c}" stroke="#24303A" stroke-width="1"/>
+            ${l === 4 ? `<polygon points="${x - 1},${ground - h} ${x + 6},${ground - h - 9} ${x + 13},${ground - h}" fill="${c}" stroke="#24303A" stroke-width="1"/>` : ''}
+            ${Array.from({ length: Math.floor(h / 14) }, (_, k) => `<rect x="${x + 3}" y="${ground - h + 5 + k * 14}" width="6" height="5" fill="#FFF6C9" opacity=".9"/>`).join('')}
+          </g>`;
+        } else {
+          blds += `<rect x="${x + 1}" y="${ground - 6}" width="10" height="6" fill="none" stroke="#B9C4BE" stroke-dasharray="2,2"/>`;
+        }
+      }
+    }
+    el.innerHTML = `
+      <div class="city-head"><b>🏙️ Kota Acil</b><span>${built}/25 bangunan berdiri</span></div>
+      <svg viewBox="0 0 ${W} 140" class="city-svg" role="img" aria-label="${built} dari 25 bangunan selesai">
+        <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#DDF0FF"/><stop offset="100%" stop-color="#F4FAF6"/></linearGradient></defs>
+        <rect width="${W}" height="140" rx="12" fill="url(#sky)"/>
+        <circle cx="320" cy="28" r="14" fill="#FFD43B" opacity=".9"/>
+        ${blds}
+        <rect x="0" y="${ground}" width="${W}" height="12" fill="#9BCF8A"/>
+      </svg>
+      <div class="city-legend">${GAME_DATA.worldStories.map((ws, i) => `<span><i style="background:${colors[i]}"></i>${ws.title.replace(/^Dunia \d: /, '')}</span>`).join('')}</div>`;
   }
 
   /* --- Level Select --- */
@@ -761,7 +921,8 @@
 
   /* --- Start Challenge --- */
   function startChallenge() {
-    currentLevelData = GameEngine.getLevelData(selectedWorld, selectedLevel);
+    // Setiap mulai/ulang misi, angka soal dibuat baru (bukan hafalan)
+    currentLevelData = GAME_DATA.buildLevel(GameEngine.getLevelData(selectedWorld, selectedLevel));
     challengeAttempts = 0;
     challengeHintsUsed = 0;
     reasoningPassed = false;
@@ -856,8 +1017,8 @@
       return;
     }
 
-    // Question
-    html += `<div class="challenge-question">${ld.question}</div>`;
+    // Question (+ tombol bacakan soal)
+    html += `<div class="challenge-question">${ttsButtonHtml()}<div>${ld.question}</div></div>`;
 
     // Type-specific input
     switch (ld.type) {
@@ -889,10 +1050,15 @@
 
     html += `<div class="challenge-actions">
       <button class="btn btn-sm btn-hint" id="btn-hint">💡 Bantuan Tier ${tierNum}/3${tierLabel}</button>
+      <button class="btn btn-sm btn-solution${challengeAttempts >= 3 ? '' : ' hidden'}" id="btn-show-solution">📖 Lihat Pembahasan</button>
     </div>`;
 
     area.innerHTML = html;
     bindChallengeEvents(ld);
+    bindTTS(area, ld.question);
+    bindKeypad(area);
+    const solBtn = $('btn-show-solution');
+    if (solBtn) solBtn.addEventListener('click', () => showSolutionModal(ld));
   }
 
   /* --- Event Handler: Reasoning Step --- */
@@ -935,10 +1101,7 @@
 
   function renderInputType(ld) {
     return `<div class="challenge-input-area">
-      <div class="input-group">
-        <input type="text" class="input-answer" id="input-answer" inputmode="decimal" placeholder="Jawaban..." autocomplete="off">
-        <span class="input-unit">${ld.unit || ''}</span>
-      </div>
+      ${answerInputHtml(ld.unit)}
       <button class="btn btn-primary" id="btn-submit">Periksa Jawaban</button>
     </div>`;
   }
@@ -1085,15 +1248,12 @@
     }
 
     // Question
-    html += `<div class="challenge-question">${bq.question}</div>`;
+    html += `<div class="challenge-question">${ttsButtonHtml()}<div>${bq.question}</div></div>`;
 
     // Type
     if (bq.type === 'input') {
       html += `<div class="challenge-input-area">
-        <div class="input-group">
-          <input type="text" class="input-answer" id="input-answer" inputmode="decimal" placeholder="Jawaban..." autocomplete="off">
-          <span class="input-unit">${bq.unit || ''}</span>
-        </div>
+        ${answerInputHtml(bq.unit)}
         <button class="btn btn-primary" id="btn-submit">Periksa Jawaban</button>
       </div>`;
     } else if (bq.type === 'mcq') {
@@ -1110,6 +1270,8 @@
 
     area.innerHTML = html;
     bindBossEvents(bq);
+    bindTTS(area, bq.question);
+    bindKeypad(area);
   }
 
   function renderLives() {
@@ -1394,6 +1556,7 @@
       // Correct match
       GameAudio.correct();
       dropzone.classList.add('correct');
+      Mastery.record(ld.topic, true);
       const label = $(`dz-label-${dzId}`);
       if (label) label.textContent = dragEl.dataset.label;
       dragEl.classList.add('placed');
@@ -1416,7 +1579,9 @@
       GameAudio.wrong();
       vibrate(80);
       challengeAttempts++;
+      Mastery.record(ld.topic, false);
       updateLiveStars();
+      revealSolutionButton();
       dropzone.style.animation = 'shake 0.4s';
       setTimeout(() => { dropzone.style.animation = ''; }, 400);
       showFeedback(false, ld.feedbackWrong ? ld.feedbackWrong() : 'Coba pasangkan ke sisi yang benar!');
@@ -1610,13 +1775,16 @@
       const slotsRow = $('formula-slots-row');
       if (slotsRow) slotsRow.classList.add('correct');
 
+      Mastery.record(ld.topic, true);
       showFeedback(true, '🎉 Hebat! Rumus tersusun dengan benar!', () => {
         finishLevel(earnedStars);
-      });
+      }, { solution: ld.solution });
     } else {
       GameAudio.wrong();
       challengeAttempts++;
+      Mastery.record(ld.topic, false);
       updateLiveStars();
+      revealSolutionButton();
 
       const slotsRow = $('formula-slots-row');
       if (slotsRow) {
@@ -1656,8 +1824,9 @@
     if (ld.answerCheck) {
       isCorrect = ld.answerCheck(userVal);
     } else {
-      isCorrect = GameEngine.checkAnswer(userVal, ld.answer);
+      isCorrect = GameEngine.checkAnswer(userVal, ld.answer, ld.tol);
     }
+    Mastery.record(ld.topic, isCorrect);
 
     if (isCorrect) {
       GameAudio.correct();
@@ -1668,12 +1837,13 @@
 
       showFeedback(true, '🎉 Jawaban Tepat! Analisis dan perhitunganmu sangat presisi!', () => {
         finishLevel(earnedStars);
-      });
+      }, { solution: ld.solution });
     } else {
       GameAudio.wrong();
       vibrate(80);
       challengeAttempts++;
       updateLiveStars();
+      revealSolutionButton();
 
       const inputEl = $('input-answer');
       if (inputEl) {
@@ -1702,6 +1872,7 @@
 
     const idx = parseInt(btn.dataset.index);
     const isCorrect = idx === ld.correctIndex;
+    Mastery.record(ld.topic, isCorrect);
 
     // Disable all options
     document.querySelectorAll('.mcq-option').forEach(b => b.disabled = true);
@@ -1712,13 +1883,14 @@
       const earnedStars = GameEngine.calcLevelStars(challengeAttempts, challengeHintsUsed);
 
       setTimeout(() => {
-        showFeedback(true, '🎉 Pilihan Tepat! Pemahaman konsepmu sangat baik!', () => finishLevel(earnedStars));
+        showFeedback(true, '🎉 Pilihan Tepat! Pemahaman konsepmu sangat baik!', () => finishLevel(earnedStars), { solution: ld.solution });
       }, 400);
     } else {
       GameAudio.wrong();
       btn.classList.add('wrong');
       challengeAttempts++;
       updateLiveStars();
+      revealSolutionButton();
 
       const fb = ld.feedbackByOption ? ld.feedbackByOption[idx] : 'Jawaban kurang tepat, coba lagi!';
       setTimeout(() => {
@@ -1745,13 +1917,14 @@
       return;
     }
     const userVal = result.value;
-    const isCorrect = GameEngine.checkAnswer(userVal, bq.answer);
+    const isCorrect = GameEngine.checkAnswer(userVal, bq.answer, bq.tol);
+    Mastery.record(bq.topic, isCorrect, 'boss');
 
     if (isCorrect) {
       GameAudio.correct();
       bossCorrect++;
       input.classList.add('success');
-      showFeedback(true, '✅ Benar!', () => nextBossQuestion());
+      showFeedback(true, '✅ Benar!', () => nextBossQuestion(), { solution: bq.solution });
     } else {
       GameAudio.loseLife();
       bossLives--;
@@ -1770,7 +1943,7 @@
       livesLostInBoss++;
       vibrate([60, 40, 60]);
       if (bossLives <= 0) {
-        showBossGameOver();
+        showBossGameOver('', bq);
       } else {
         const fb = typeof bq.feedbackWrong === 'function' ? bq.feedbackWrong(userVal) : 'Jawaban belum tepat!';
         showFeedback(false, fb + `\n\n❤️ Sisa nyawa: ${bossLives}`);
@@ -1784,6 +1957,7 @@
 
     const idx = parseInt(btn.dataset.index);
     const isCorrect = idx === bq.correctIndex;
+    Mastery.record(bq.topic, isCorrect, 'boss');
 
     document.querySelectorAll('.mcq-option').forEach(b => b.disabled = true);
 
@@ -1791,7 +1965,7 @@
       GameAudio.correct();
       bossCorrect++;
       btn.classList.add('correct');
-      setTimeout(() => showFeedback(true, '✅ Benar!', () => nextBossQuestion()), 400);
+      setTimeout(() => showFeedback(true, '✅ Benar!', () => nextBossQuestion(), { solution: bq.solution }), 400);
     } else {
       GameAudio.loseLife();
       bossLives--;
@@ -1806,7 +1980,7 @@
 
       if (bossLives <= 0) {
         const fb = bq.feedbackByOption ? bq.feedbackByOption[idx] : '';
-        setTimeout(() => showBossGameOver(fb), 500);
+        setTimeout(() => showBossGameOver(fb, bq), 500);
       } else {
         const fb = bq.feedbackByOption ? bq.feedbackByOption[idx] : 'Coba lagi!';
         setTimeout(() => showFeedback(false, (fb || 'Jawaban kurang tepat!') + `\n\n❤️ Sisa nyawa: ${bossLives}`, () => {
@@ -1836,12 +2010,12 @@
     finishLevel(earnedStars);
   }
 
-  function showBossGameOver(extra = '') {
+  function showBossGameOver(extra = '', bq = null) {
     GameAudio.wrong();
     const msg = (extra ? extra + '\n\n' : '') +
       `💔 Nyawa habis setelah menjawab benar ${bossCorrect} dari ${currentLevelData.bossQuestions.length} soal.\n` +
       'Jangan berkecil hati! Pelajari kembali rumus dan strateginya, lalu coba lagi.';
-    showFeedback(false, msg, () => startChallenge(), { title: 'Boss Belum Takluk 💪', button: '🔄 Coba Lagi Boss' });
+    showFeedback(false, msg, () => startChallenge(), { title: 'Boss Belum Takluk 💪', button: '🔄 Coba Lagi Boss (soal baru)', solution: bq && bq.solution, solutionOpen: true });
   }
 
   /* --- Finish Level with Post-Level Reflection (Deep Learning) --- */
@@ -1982,6 +2156,20 @@
     }
   }
 
+  /** Tombol "Lihat Pembahasan" muncul setelah 3 kali salah */
+  function revealSolutionButton() {
+    const b = $('btn-show-solution');
+    if (b && challengeAttempts >= 3) b.classList.remove('hidden');
+  }
+  /** Tampilkan pembahasan lengkap (bintang misi ini maksimal 1) */
+  function showSolutionModal(ld) {
+    challengeHintsUsed = Math.max(challengeHintsUsed, 3);
+    updateLiveStars();
+    showFeedback(false, 'Pelajari langkah-langkah berikut, lalu kerjakan sendiri. Kamu tetap bisa menyelesaikan misi ini (maks. ⭐).', null, {
+      title: '📖 Pembahasan', button: 'Saya Mengerti, Coba Lagi', solution: ld.solution, solutionOpen: true
+    });
+  }
+
   /* --- Feedback Overlay --- */
   function showFeedback(success, message, onClose, opts = {}) {
     // Remove existing
@@ -1999,6 +2187,7 @@
         <div style="width:80px;height:100px;margin:0 auto 8px">${GameEngine.getMascotSVG(mascotExpr, 80)}</div>
         <div class="feedback-title">${opts.title || (success ? 'Benar! 🎉' : 'Belum Tepat 🤔')}</div>
         <div class="feedback-text">${lines.map(l => `<p style="margin-bottom:6px">${l}</p>`).join('')}</div>
+        ${renderSolutionHtml(opts.solution, opts.solutionOpen)}
         <button class="btn ${success ? 'btn-primary' : 'btn-accent'}" id="btn-feedback-close">${opts.button || (success ? 'Lanjut →' : 'Coba Lagi')}</button>
       </div>
     `;
@@ -2139,9 +2328,18 @@
         bodyHtml += `<div class="formula-eq">${item.label}: ${item.formula}</div>`;
       });
       bodyHtml += `<p class="text-muted text-sm mt-sm">Keterangan: ${f.note}</p>`;
+      if (f.why) bodyHtml += `<div class="formula-why"><b>💡 Mengapa begitu?</b> ${f.why}</div>`;
 
       // Simple SVG illustration
       bodyHtml += renderFormulaIllustration(f.title);
+      if (f.example) {
+        bodyHtml += `<div class="formula-example"><div class="fe-label">✏️ Contoh Soal</div><div>${f.example.q}</div>
+          ${renderSolutionHtml(f.example.steps)}</div>`;
+      }
+      bodyHtml += `<div class="formula-links">
+        ${f.topic ? `<button class="btn-mini" data-ftopic="${f.topic}">🎯 Latihan topik ini</button>` : ''}
+        ${f.lab ? `<button class="btn-mini" data-flab="${f.lab}">🔬 Coba di Lab</button>` : ''}
+      </div>`;
       bodyHtml += '</div>';
 
       section.innerHTML = `
@@ -2149,6 +2347,16 @@
         <div class="formula-body">${bodyHtml}</div>
       `;
       container.appendChild(section);
+
+      const ft = section.querySelector('[data-ftopic]');
+      if (ft) ft.addEventListener('click', () => { GameAudio.click(); startQuiz('practice', [f.topic], QB.topicInfo(f.topic).title); });
+      const fl = section.querySelector('[data-flab]');
+      if (fl) fl.addEventListener('click', () => {
+        GameAudio.click();
+        showScreen('lab');
+        const tab = $({ pythagoras: 'tab-lab-pythagoras', shapes: 'tab-lab-shapes', '3d': 'tab-lab-3d' }[f.lab]);
+        if (tab) tab.click();
+      });
 
       // Toggle accordion
       section.querySelector('.formula-header').addEventListener('click', () => {
@@ -2201,6 +2409,92 @@
   function renderAbout() {
     const aboutMascotEl = $('about-mascot');
     if (aboutMascotEl) aboutMascotEl.innerHTML = GameEngine.getMascotSVG('happy', 85);
+    renderProfiles();
+    const st = $('set-structured'), lt = $('set-largetext');
+    if (st) st.checked = !!Profile.getSetting('structured');
+    if (lt) lt.checked = !!Profile.getSetting('largeText');
+  }
+
+  /* --- Profil siswa --- */
+  function renderProfiles() {
+    const box = $('profile-list');
+    if (!box) return;
+    const act = Profile.active().id;
+    box.innerHTML = Profile.list().map(p => `
+      <div class="profile-row${p.id === act ? ' active' : ''}">
+        <span class="profile-avatar">${(p.name[0] || '?').toUpperCase()}</span>
+        <span class="profile-name">${p.name.replace(/</g, '&lt;')}${p.id === act ? ' <small>(aktif)</small>' : ''}</span>
+        ${p.id === act ? '' : `<button class="btn-mini" data-pact="use" data-pid="${p.id}">Pakai</button>`}
+        <button class="btn-mini" data-pact="rename" data-pid="${p.id}" aria-label="Ganti nama">✏️</button>
+        ${p.id === 'default' ? '' : `<button class="btn-mini" data-pact="del" data-pid="${p.id}" aria-label="Hapus profil">🗑️</button>`}
+      </div>`).join('');
+  }
+  function askName(title, initial, onOk) {
+    closeAllOverlays();
+    const overlay = document.createElement('div');
+    overlay.className = 'feedback-overlay confirm-overlay';
+    overlay.innerHTML = `<div class="feedback-card success">
+        <div class="feedback-title">${title}</div>
+        <input type="text" class="input-answer name-input" id="name-input" maxlength="24" value="${(initial || '').replace(/"/g, '&quot;')}" placeholder="Nama siswa">
+        <div class="confirm-actions" style="margin-top:14px">
+          <button class="btn btn-outline" data-act="cancel">Batal</button>
+          <button class="btn btn-primary" data-act="ok">Simpan</button>
+        </div></div>`;
+    document.body.appendChild(overlay);
+    const inp = $('name-input');
+    setTimeout(() => inp.focus(), 50);
+    const done = (ok) => {
+      const v = inp.value.trim();
+      overlay.remove();
+      if (ok && v) onOk(v);
+    };
+    overlay.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-act]');
+      if (e.target === overlay || (a && a.dataset.act === 'cancel')) done(false);
+      else if (a && a.dataset.act === 'ok') done(true);
+    });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(true); });
+  }
+  function bindSettings() {
+    const box = $('profile-list');
+    if (box) box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pact]');
+      if (!b) return;
+      GameAudio.click();
+      const id = b.dataset.pid;
+      const prof = Profile.list().find(p => p.id === id);
+      if (b.dataset.pact === 'use') {
+        Profile.switchTo(id);
+        location.reload();
+      } else if (b.dataset.pact === 'rename') {
+        askName('Ganti Nama Profil', prof.name, (v) => { Profile.rename(id, v); renderProfiles(); });
+      } else if (b.dataset.pact === 'del') {
+        showConfirm('Hapus Profil?', `Profil "${prof.name}" beserta progres, lencana, dan rapornya akan dihapus permanen.`, 'Ya, Hapus', () => {
+          const wasActive = Profile.active().id === id;
+          Profile.remove(id);
+          if (wasActive) location.reload(); else renderProfiles();
+        });
+      }
+    });
+    const add = $('btn-add-profile');
+    if (add) add.addEventListener('click', () => {
+      GameAudio.click();
+      askName('Profil Siswa Baru', '', (v) => {
+        const id = Profile.add(v);
+        Profile.switchTo(id);
+        location.reload();
+      });
+    });
+    const st = $('set-structured');
+    if (st) st.addEventListener('change', () => {
+      Profile.setSetting('structured', st.checked);
+      showToast(`<span class="toast-icon">${st.checked ? '🔒' : '🔓'}</span><div>${st.checked ? 'Mode Bertahap aktif: misi terbuka berurutan.' : 'Semua misi kini terbuka.'}</div>`);
+    });
+    const lt = $('set-largetext');
+    if (lt) lt.addEventListener('change', () => {
+      Profile.setSetting('largeText', lt.checked);
+      document.body.classList.toggle('large-text', lt.checked);
+    });
   }
 
   /* --- Dialog Konfirmasi (pengganti window.confirm) --- */
@@ -2235,11 +2529,12 @@
   }
 
   function resetAllProgress() {
-    showConfirm('Hapus Semua Progres?', 'Semua bintang, misi selesai, lencana, dan rekor Ujian Kilat akan dihapus. Tindakan ini tidak bisa dibatalkan.', 'Ya, Hapus', () => {
+    showConfirm('Hapus Progres Profil Ini?', `Bintang, misi, lencana, rekor Ujian Kilat, dan rapor milik "${Profile.active().name}" akan dihapus. Tindakan ini tidak bisa dibatalkan.`, 'Ya, Hapus', () => {
       GameEngine.initProgress();
       GameEngine.saveGame();
       Achievements.reset();
-      try { localStorage.removeItem('arsitekCilik_speed_record_v2'); } catch (e) { /* abaikan */ }
+      try { localStorage.removeItem(Profile.key('arsitekCilik_speed_record_v2')); } catch (e) { /* abaikan */ }
+      Mastery.reset();
       if (headerScore) headerScore.textContent = `⭐ 0/75`;
       showToast('<span class="toast-icon">🧹</span><div>Progres berhasil direset. Selamat memulai lagi!</div>', 'info');
       showScreen('menu');
@@ -2853,7 +3148,7 @@
      ======================================================== */
   function getSpeedBestRecord() {
     try {
-      const raw = localStorage.getItem('arsitekCilik_speed_record_v2');
+      const raw = localStorage.getItem(Profile.key('arsitekCilik_speed_record_v2'));
       if (raw) return JSON.parse(raw);
     } catch (e) {}
     return null;
@@ -2861,7 +3156,7 @@
 
   function setSpeedBestRecord(rec) {
     try {
-      localStorage.setItem('arsitekCilik_speed_record_v2', JSON.stringify(rec));
+      localStorage.setItem(Profile.key('arsitekCilik_speed_record_v2'), JSON.stringify(rec));
     } catch (e) {}
   }
 
@@ -3392,7 +3687,8 @@
     if (speedTimeRemaining <= 0) return;
     speedAnsweringLocked = false;
 
-    const q = getSpeedQuestion(speedOrder[idx] !== undefined ? speedOrder[idx] : idx);
+    // Soal dibuat acak dari bank soal (tingkat naik setiap 5 soal); cadangan: soal bawaan
+    const q = QB.speedQuestion(Math.floor(idx / 5)) || getSpeedQuestion(speedOrder[idx] !== undefined ? speedOrder[idx] : idx);
 
     const catEl = $('speed-q-category');
     if (catEl) catEl.textContent = q.category;
@@ -3427,6 +3723,7 @@
         speedAnsweringLocked = true;
 
         const isCorrect = (opt === q.correctAnswer);
+        if (q.topic) Mastery.record(q.topic, isCorrect, 'kilat');
         if (isCorrect) {
           btn.classList.add('correct');
           GameAudio.correct();
@@ -3589,6 +3886,316 @@
     }
   }
 
+  /* ========================================================
+     LATIHAN TOPIK, TES AWAL/AKHIR & RAPOR BELAJAR
+     ======================================================== */
+  const TEST_TOPICS = ['datar-dasar', 'segitiga', 'segiempat', 'gabungan', 'pyth-miring', 'pyth-tegak',
+    'pyth-jenis', 'pyth-akar', 'lingkaran', 'busur-juring', 'ruang-datar', 'ruang-lengkung'];
+  let quiz = null; // { mode, title, items:[{q, ok, given}], idx, answered, hintsUsed }
+
+  function masteryChip(topicId) {
+    const sc = Mastery.score(topicId);
+    const lv = Mastery.level(sc);
+    return `<span class="mastery-chip ${lv.cls}">${sc === null ? lv.label : `${lv.label} · ${sc}%`}</span>`;
+  }
+
+  function renderPractice() {
+    const quick = $('practice-quick');
+    const weak = Mastery.weakest(3);
+    quick.innerHTML = `
+      ${weak.length ? `<button class="quick-card quick-weak" data-quick="weak">
+        <span class="quick-ico">🩹</span>
+        <span class="quick-body"><b>Ulas Kelemahan</b><small>${weak.map(id => QB.topicInfo(id).title).join(' • ')}</small></span>
+        <span class="quick-go">▶</span></button>` : ''}
+      <button class="quick-card" data-quick="mix">
+        <span class="quick-ico">🎲</span>
+        <span class="quick-body"><b>Campuran Acak</b><small>5 soal dari berbagai topik</small></span>
+        <span class="quick-go">▶</span></button>`;
+    quick.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => {
+      GameAudio.click();
+      const topics = b.dataset.quick === 'weak' ? weak : QB.TOPICS.map(t => t.id);
+      startQuiz('practice', topics, b.dataset.quick === 'weak' ? 'Ulas Kelemahan' : 'Campuran Acak');
+    }));
+
+    const groups = {};
+    QB.TOPICS.forEach(t => { (groups[t.group] = groups[t.group] || []).push(t); });
+    $('practice-topics').innerHTML = Object.keys(groups).map(g => `
+      <div class="topic-group-title">${g}</div>
+      <div class="topic-list">
+        ${groups[g].map(t => `<button class="topic-card" data-topic="${t.id}">
+          <span class="topic-ico">${t.icon}</span>
+          <span class="topic-body"><b>${t.title}</b>${masteryChip(t.id)}</span>
+          <span class="quick-go">▶</span>
+        </button>`).join('')}
+      </div>`).join('');
+    $('practice-topics').querySelectorAll('[data-topic]').forEach(b => b.addEventListener('click', () => {
+      GameAudio.click();
+      const t = QB.topicInfo(b.dataset.topic);
+      startQuiz('practice', [t.id], t.title);
+    }));
+  }
+
+  /** Mulai kuis: mode 'practice' (5 soal, ada bantuan & pembahasan langsung) atau 'pre'/'post' (12 soal tes) */
+  function startQuiz(mode, topics, title) {
+    const items = [];
+    if (mode === 'practice') {
+      for (let i = 0; i < 5; i++) items.push({ q: QB.generate(topics[i % topics.length]) });
+      if (topics.length > 1) items.sort(() => Math.random() - 0.5);
+    } else {
+      TEST_TOPICS.forEach(t => items.push({ q: QB.generate(t) }));
+    }
+    quiz = { mode, title, items, idx: 0, answered: false, hintsUsed: 0, mcqOrder: [] };
+    showScreen('quiz', { title: mode === 'practice' ? `Latihan: ${title}` : (mode === 'pre' ? 'Tes Awal' : 'Tes Akhir') });
+  }
+
+  function renderQuiz() {
+    const area = $('quiz-area');
+    if (!quiz) { showScreen('practice'); return; }
+    if (quiz.idx >= quiz.items.length) { renderQuizSummary(area); return; }
+    const item = quiz.items[quiz.idx];
+    const q = item.q;
+    const isTest = quiz.mode !== 'practice';
+    const info = QB.topicInfo(q.topic);
+    quiz.answered = false;
+    quiz.hintsUsed = 0;
+    quiz.mcqOrder = q.type === 'mcq' ? shuffledIndices(q.options.length) : [];
+    const pct = Math.round((quiz.idx / quiz.items.length) * 100);
+    area.innerHTML = `
+      <div class="quiz-top">
+        <div class="quiz-progress-label">Soal ${quiz.idx + 1} dari ${quiz.items.length}${isTest ? ' • Tes tanpa bantuan' : ''}</div>
+        <div class="quiz-progress"><div style="width:${pct}%"></div></div>
+        <span class="challenge-goal">${info.icon} ${info.title}</span>
+      </div>
+      ${q.shape && q.shape !== 'none' ? `<div class="challenge-visual">${GameEngine.renderShapeSVG(q)}</div>` : ''}
+      <div class="challenge-question">${ttsButtonHtml()}<div>${q.question}</div></div>
+      ${q.type === 'mcq' ? renderMCQOptions(q.options, quiz.mcqOrder) : `<div class="challenge-input-area">${answerInputHtml(q.unit, 'quiz-input')}<button class="btn btn-primary" id="quiz-submit">Periksa Jawaban</button></div>`}
+      <div id="quiz-hint-area"></div>
+      <div id="quiz-result"></div>
+      ${isTest ? '' : '<div class="challenge-actions"><button class="btn btn-sm btn-hint" id="quiz-hint">💡 Bantuan (1/3)</button></div>'}
+    `;
+    bindTTS(area, q.question);
+    bindKeypad(area);
+    area.querySelectorAll('.mcq-option').forEach(b => b.addEventListener('click', () => submitQuiz(parseInt(b.dataset.index, 10), b)));
+    const sub = $('quiz-submit');
+    const inp = $('quiz-input');
+    if (sub) sub.addEventListener('click', () => submitQuiz());
+    if (inp) {
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitQuiz(); });
+      setTimeout(() => inp.focus(), 300);
+    }
+    const hb = $('quiz-hint');
+    if (hb) hb.addEventListener('click', () => {
+      const h = q.hints[quiz.hintsUsed];
+      if (!h) return;
+      GameAudio.hintSound();
+      $('quiz-hint-area').innerHTML = `<div class="hint-popup"><div class="hint-label">💡 ${h.tier}</div>${h.text}</div>`;
+      quiz.hintsUsed++;
+      if (quiz.hintsUsed >= q.hints.length) { hb.disabled = true; hb.textContent = '💡 Semua bantuan terbuka'; }
+      else hb.textContent = `💡 Bantuan (${quiz.hintsUsed + 1}/3)`;
+    });
+  }
+
+  function correctAnswerText(q) {
+    if (q.type === 'mcq') return q.options[q.correctIndex].text;
+    if (q.answerText) return q.answerText;
+    return `${QB.fmt(q.answer)}${q.unit ? ' ' + q.unit : ''}`;
+  }
+
+  function submitQuiz(mcqIdx, btn) {
+    if (!quiz || quiz.answered || GameEngine.isSubmitLocked()) return;
+    const item = quiz.items[quiz.idx];
+    const q = item.q;
+    let ok;
+    if (q.type === 'mcq') {
+      ok = mcqIdx === q.correctIndex;
+      item.given = q.options[mcqIdx].text;
+      document.querySelectorAll('#quiz-area .mcq-option').forEach(b => {
+        b.disabled = true;
+        if (parseInt(b.dataset.index, 10) === q.correctIndex && quiz.mode === 'practice') b.classList.add('correct');
+      });
+      if (btn) btn.classList.add(ok ? 'correct' : (quiz.mode === 'practice' ? 'wrong' : 'selected'));
+    } else {
+      const inp = $('quiz-input');
+      const r = GameEngine.validateInput(inp.value);
+      if (!r.valid) {
+        inp.classList.add('error');
+        setTimeout(() => inp.classList.remove('error'), 600);
+        $('quiz-hint-area').innerHTML = `<div class="hint-popup" style="border-color:#E74C3C"><div class="hint-label" style="color:#E74C3C">⚠️ ${r.error}</div></div>`;
+        return;
+      }
+      GameEngine.lockSubmit();
+      ok = GameEngine.checkAnswer(r.value, q.answer, q.tol);
+      item.given = inp.value;
+      inp.disabled = true;
+      const sb = $('quiz-submit'); if (sb) sb.classList.add('hidden');
+      document.querySelectorAll('#quiz-area .keypad-row').forEach(k => k.classList.add('hidden'));
+    }
+    item.ok = ok;
+    quiz.answered = true;
+    const qh = $('quiz-hint'); if (qh) qh.classList.add('hidden');
+    Mastery.record(q.topic, ok, quiz.mode === 'practice' ? 'latihan' : 'tes');
+    if (ok) GameAudio.correct(); else { GameAudio.wrong(); vibrate(80); }
+
+    const res = $('quiz-result');
+    const last = quiz.idx === quiz.items.length - 1;
+    if (quiz.mode === 'practice') {
+      res.innerHTML = `<div class="quiz-feedback ${ok ? 'ok' : 'bad'}">
+          <div class="quiz-feedback-title">${ok ? '✅ Benar!' : '❌ Belum tepat'}</div>
+          ${ok ? '' : `<div>Jawaban benar: <b>${correctAnswerText(q)}</b></div>`}
+          ${!ok && q.type === 'mcq' && q.feedbackByOption && q.feedbackByOption[mcqIdx] ? `<div class="quiz-why">${q.feedbackByOption[mcqIdx]}</div>` : ''}
+          ${renderSolutionHtml(q.solution, !ok)}
+          <button class="btn btn-primary" id="quiz-next">${last ? 'Lihat Hasil 🏁' : 'Soal Berikutnya →'}</button>
+        </div>`;
+    } else {
+      res.innerHTML = `<div class="quiz-feedback neutral"><div>Jawaban tersimpan.</div>
+          <button class="btn btn-primary" id="quiz-next">${last ? 'Selesai & Lihat Nilai 🏁' : 'Soal Berikutnya →'}</button></div>`;
+    }
+    const nb = $('quiz-next');
+    nb.addEventListener('click', () => { GameAudio.click(); quiz.idx++; renderQuiz(); $('screen-quiz').scrollTop = 0; });
+    setTimeout(() => nb.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+  }
+
+  function renderQuizSummary(area) {
+    const total = quiz.items.length;
+    const correct = quiz.items.filter(i => i.ok).length;
+    const pct = Math.round((correct / total) * 100);
+    let extra = '';
+    if (quiz.mode === 'pre' || quiz.mode === 'post') {
+      const byTopic = {};
+      quiz.items.forEach(i => { byTopic[i.q.topic] = i.ok ? 1 : 0; });
+      Mastery.saveTest(quiz.mode, { correct, total, date: new Date().toLocaleDateString('id-ID'), byTopic });
+      const pre = Mastery.tests().pre;
+      if (quiz.mode === 'post' && pre) {
+        const d = pct - Math.round((pre.correct / pre.total) * 100);
+        extra = `<div class="test-compare">Tes Awal: <b>${Math.round((pre.correct / pre.total) * 100)}</b> → Tes Akhir: <b>${pct}</b>
+          <span class="delta ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)} poin</span></div>`;
+      }
+      if (pct >= 80) Achievements.checkProgress();
+    }
+    const mascot = pct >= 80 ? 'excited' : pct >= 50 ? 'happy' : 'normal';
+    area.innerHTML = `
+      <div class="quiz-summary">
+        <div style="width:96px;height:110px;margin:0 auto">${GameEngine.getMascotSVG(mascot, 96)}</div>
+        <h2>${quiz.mode === 'practice' ? 'Latihan Selesai!' : (quiz.mode === 'pre' ? 'Tes Awal Selesai!' : 'Tes Akhir Selesai!')}</h2>
+        <div class="quiz-score"><b>${correct}</b>/${total} benar <span>(${pct})</span></div>
+        ${extra}
+        <p class="quiz-summary-msg">${pct >= 80 ? 'Luar biasa! Pemahamanmu sudah kuat.' : pct >= 50 ? 'Bagus! Pelajari pembahasan soal yang salah agar makin mahir.' : 'Tidak apa-apa! Baca pembahasan di bawah dan coba latihan topiknya lagi.'}</p>
+        <div class="quiz-review">
+          ${quiz.items.map((i, n) => `<details class="review-item ${i.ok ? 'ok' : 'bad'}">
+            <summary><span>${i.ok ? '✅' : '❌'}</span> Soal ${n + 1}: ${QB.topicInfo(i.q.topic).title}</summary>
+            <div class="review-q">${i.q.question}</div>
+            <div>Jawabanmu: <b>${i.given || '-'}</b> • Kunci: <b>${correctAnswerText(i.q)}</b></div>
+            ${renderSolutionHtml(i.q.solution, true)}
+          </details>`).join('')}
+        </div>
+        <div class="result-buttons">
+          ${quiz.mode === 'practice' ? '<button class="btn btn-accent" id="quiz-again">🔄 Soal Baru</button>' : ''}
+          <button class="btn btn-primary" id="quiz-report">📊 Lihat Rapor</button>
+          <button class="btn btn-outline" id="quiz-back">${quiz.mode === 'practice' ? '🎯 Pilih Topik' : '🏠 Beranda'}</button>
+        </div>
+      </div>`;
+    if (pct >= 80) { GameEngine.startConfetti(); setTimeout(() => GameEngine.stopConfetti(), 2500); }
+    GameAudio.levelComplete();
+    const topics = [...new Set(quiz.items.map(i => i.q.topic))];
+    const again = $('quiz-again');
+    if (again) again.addEventListener('click', () => { GameAudio.click(); startQuiz('practice', topics, quiz.title); });
+    $('quiz-report').addEventListener('click', () => { GameAudio.click(); showScreen('report'); });
+    $('quiz-back').addEventListener('click', () => { GameAudio.click(); showScreen(quiz.mode === 'practice' ? 'practice' : 'menu'); });
+  }
+
+  function renderReport() {
+    const area = $('report-area');
+    const tests = Mastery.tests();
+    const pctOf = (r) => (r ? Math.round((r.correct / r.total) * 100) : null);
+    const pre = pctOf(tests.pre), post = pctOf(tests.post);
+    const groups = {};
+    QB.TOPICS.forEach(t => { (groups[t.group] = groups[t.group] || []).push(t); });
+    const weak = Mastery.weakest(3);
+    area.innerHTML = `
+      <div class="page-head">
+        <h2 class="page-title">📊 Rapor Belajar</h2>
+        <p class="page-sub">Profil: <b>${Profile.active().name}</b> • ${GameEngine.getTotalCompleted()}/25 misi • ${GameEngine.getTotalStars()} ⭐</p>
+      </div>
+      <div class="test-cards">
+        <div class="test-card">
+          <div class="test-card-label">🧪 Tes Awal</div>
+          <div class="test-card-score">${pre === null ? '—' : pre}</div>
+          <div class="test-card-date">${tests.pre ? `${tests.pre.correct}/${tests.pre.total} benar • ${tests.pre.date}` : 'Belum dikerjakan'}</div>
+          <button class="btn btn-sm btn-outline" data-test="pre">${tests.pre ? 'Ulangi' : 'Mulai'} (12 soal)</button>
+        </div>
+        <div class="test-card">
+          <div class="test-card-label">🏁 Tes Akhir</div>
+          <div class="test-card-score">${post === null ? '—' : post}</div>
+          <div class="test-card-date">${tests.post ? `${tests.post.correct}/${tests.post.total} benar • ${tests.post.date}` : 'Kerjakan setelah banyak berlatih'}</div>
+          <button class="btn btn-sm btn-outline" data-test="post">${tests.post ? 'Ulangi' : 'Mulai'} (12 soal)</button>
+        </div>
+      </div>
+      ${pre !== null && post !== null ? `<div class="test-compare">Peningkatan nilai: <span class="delta ${post - pre >= 0 ? 'up' : 'down'}">${post - pre >= 0 ? '▲' : '▼'} ${Math.abs(post - pre)} poin</span></div>` : ''}
+      ${weak.length ? `<button class="quick-card quick-weak" id="report-weak"><span class="quick-ico">🩹</span><span class="quick-body"><b>Rekomendasi: Ulas Kelemahan</b><small>${weak.map(id => QB.topicInfo(id).title).join(' • ')}</small></span><span class="quick-go">▶</span></button>` : ''}
+      <div class="topic-group-title">Penguasaan per Topik</div>
+      ${Object.keys(groups).map(g => `
+        <div class="mastery-group">
+          <div class="mastery-group-name">${g}</div>
+          ${groups[g].map(t => {
+            const sc = Mastery.score(t.id), st = Mastery.stats(t.id), lv = Mastery.level(sc);
+            return `<div class="mastery-row">
+              <span class="topic-ico sm">${t.icon}</span>
+              <div class="mastery-info">
+                <div class="mastery-name">${t.title}</div>
+                <div class="mastery-bar ${lv.cls}"><div style="width:${sc || 0}%"></div></div>
+                <div class="mastery-meta">${st.a ? `${st.c}/${st.a} benar • ${lv.label}` : 'Belum dicoba'}</div>
+              </div>
+              <button class="btn-mini" data-practice="${t.id}">Latih</button>
+            </div>`;
+          }).join('')}
+        </div>`).join('')}
+      <div class="report-actions">
+        <button class="btn btn-outline" id="report-export">⬇️ Unduh Rapor (CSV untuk guru)</button>
+      </div>`;
+    area.querySelectorAll('[data-test]').forEach(b => b.addEventListener('click', () => {
+      GameAudio.click();
+      startQuiz(b.dataset.test, TEST_TOPICS, b.dataset.test === 'pre' ? 'Tes Awal' : 'Tes Akhir');
+    }));
+    area.querySelectorAll('[data-practice]').forEach(b => b.addEventListener('click', () => {
+      GameAudio.click();
+      startQuiz('practice', [b.dataset.practice], QB.topicInfo(b.dataset.practice).title);
+    }));
+    const wb = $('report-weak');
+    if (wb) wb.addEventListener('click', () => { GameAudio.click(); startQuiz('practice', weak, 'Ulas Kelemahan'); });
+    $('report-export').addEventListener('click', () => {
+      GameAudio.click();
+      try {
+        const blob = new Blob(['\uFEFF' + Mastery.exportCSV()], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `rapor-arsitek-cilik-${Profile.active().name.replace(/\s+/g, '-')}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+        showToast('<span class="toast-icon">📄</span><div>Rapor diunduh. Buka dengan Excel/Spreadsheet.</div>');
+      } catch (e) {
+        showToast('<span class="toast-icon">⚠️</span><div>Perangkat ini tidak mendukung unduhan.</div>');
+      }
+    });
+  }
+
+  /** Banner tes di Beranda: ajak Tes Awal di awal, dan Tes Akhir setelah banyak misi */
+  function renderTestBanner() {
+    const el = $('home-test-banner');
+    if (!el) return;
+    const t = Mastery.tests();
+    let html = '';
+    if (!t.pre) {
+      html = `<span class="tb-ico">🧪</span><span class="tb-body"><b>Ikuti Tes Awal dulu (12 soal)</b><small>Agar peningkatan belajarmu bisa diukur di Rapor.</small></span><button class="btn btn-sm btn-primary" data-banner="pre">Mulai</button>`;
+    } else if (!t.post && GameEngine.getTotalCompleted() >= 10) {
+      html = `<span class="tb-ico">🏁</span><span class="tb-body"><b>Saatnya Tes Akhir!</b><small>Bandingkan dengan nilai Tes Awal (${Math.round((t.pre.correct / t.pre.total) * 100)}).</small></span><button class="btn btn-sm btn-primary" data-banner="post">Mulai</button>`;
+    }
+    el.innerHTML = html;
+    el.classList.toggle('hidden', !html);
+    const b = el.querySelector('[data-banner]');
+    if (b) b.addEventListener('click', () => { GameAudio.click(); startQuiz(b.dataset.banner, TEST_TOPICS, ''); });
+  }
+
   /* --- Sound Toggle --- */
   function toggleSound() {
     GameAudio.init();
@@ -3634,8 +4241,14 @@
         showScreen(target);
       });
     });
+    const btnPractice = $('btn-practice');
+    if (btnPractice) btnPractice.addEventListener('click', () => { GameAudio.click(); showScreen('practice'); });
+    const btnReport = $('btn-report');
+    if (btnReport) btnReport.addEventListener('click', () => { GameAudio.click(); showScreen('report'); });
     const btnBadges = $('btn-badges');
     if (btnBadges) btnBadges.addEventListener('click', () => { GameAudio.click(); showScreen('badges'); });
+    bindSettings();
+    document.body.classList.toggle('large-text', !!Profile.getSetting('largeText'));
     const btnReset = $('btn-reset-progress');
     if (btnReset) btnReset.addEventListener('click', () => { GameAudio.click(); resetAllProgress(); });
 
