@@ -127,3 +127,4 @@ lomba mobile app/
 - **Keamanan & Kompatibilitas**: Menggunakan ES6 baku yang kompatibel di semua browser modern Android, iOS, Windows, macOS, dan Linux.
 - **Aksesibilitas**: Touch-target tombol minimal 44×44 px, kontras warna ramah mata, teks terukur menggunakan CSS `clamp()`.
 "# arsitek-cilik" 
+"# arsitek-cilik" 
